@@ -34,6 +34,11 @@ What it answers, and nothing else:
                              comes from another website. This is the fifth thing the server does
                              beyond serving its own pages: it is read only, runs no program and
                              needs no key
+  /h/<id>/dash/<project id>/<file name>
+                             the one page file a project's own entry in the manifest names on its
+                             `dashboard:` line, and no other file: relative to that project's
+                             folder, found and checked again on every request like the page route,
+                             under the same PAGE_CSP, and refused the same way
   /h/<id>/linked/<entry id>/<add-on id>/<file name>
                              the one page file a `linked_folders:` entry of the same manifest
                              names for that add-on, inside the folder the entry names, which may
@@ -87,8 +92,8 @@ What it answers, and nothing else:
                              one picture or video a draft names, by the same checks and byte
                              ranges as the post media route
   /h/<id>/draft/<project>/<draft id>/page
-                             the one .html file a page draft names, at most PAGE_LIMIT bytes,
-                             under PAGE_CSP like the page route; every answer, refusals included,
+                             the one .html file a page draft names, at most
+                             home_drafts.DRAFT_PAGE_LIMIT bytes, under PAGE_CSP like the page route; every answer, refusals included,
                              carries that header
   /h/<id>/draft/<project>/<draft id>/view
                              an email or text draft's .md, read only, as a page under PAGE_CSP:
@@ -105,7 +110,10 @@ What it answers, and nothing else:
                              {"alive": true|false, "url": <address>|null}: where on 127.0.0.1 the
                              live preview OF THIS DRAFT answers: the recorded port first, then the
                              other preview ports, because a restarted preview may land on another
-                             one and another draft may hold the old one (2026-12-12). Asked from
+                             one and another draft may hold the old one (2026-12-12). For a page
+                             draft with an address of its own: whether that address answers 200
+                             with the very bytes of the file, within PAGE_ASK seconds, no redirect
+                             followed (drafts-window-all-assets 2026-12-28). Asked from
                              here because the home page may only fetch its own address. Refused
                              like drafts.json. Read only
 
@@ -197,6 +205,9 @@ for that add-on, or null. "state" stays the plugin's own state whether or not a 
 When a `show: own` entry names a page for the add-on (home_data own_pages), "page" is that
 page's /h/<id>/linked/<entry id>/<add-on id>/<file name> address instead, and "entry" carries
 the entry id, so the home can fetch that entry's photos for it. Without one, "entry" is absent.
+
+data.json also carries "dashboards": {<project id>: its /h/<id>/dash/<project id>/<file name>
+address} for each project whose `dashboard:` line names a page that passes every check.
 
 data.json also carries "linked": one {"id", "name", "via", "modules": [{"id": <add-on id>, "url":
 <its /h/<id>/linked/ address>}], "field_app": [{"n", "name"}]} per `linked_folders:` entry that
@@ -903,6 +914,54 @@ def preview_address(kind, port, path):
     return None
 
 
+PAGE_ASK = 2.0          # seconds the whole question may take
+PAGE_ASK_HEAD = 64 * 1024   # bytes: the most an answer's own header lines may hold
+
+
+def page_serves(url, body):
+    """True when a GET of URL, a page draft's own address on this computer, answers 200 with exactly
+    the bytes BODY. A plain HTTP/1.0 request on one socket, so the time limit covers the whole call,
+    however slowly the answer drips; at most len(BODY) + 1 bytes of the answer are read; a redirect
+    is an answer that is not 200, and is never followed. Any failure is False."""
+    m = home_drafts().PAGE_URL.match(url or "")
+    if not m:
+        return False
+    port, path = int(m.group(1)), "/" + url.split("/", 3)[3]
+    end = time.monotonic() + PAGE_ASK
+    try:
+        with socket.create_connection((HOST_LOOPBACK, port), timeout=PAGE_ASK) as s:
+            s.sendall(("GET %s HTTP/1.0\r\nHost: %s:%d\r\nAccept: text/html\r\n\r\n" % (path, HOST_LOOPBACK, port)).encode("ascii"))
+            got, start = bytearray(), -1
+            while True:
+                left = end - time.monotonic()
+                if left <= 0:
+                    return False
+                s.settimeout(left)
+                part = s.recv(262144)
+                if not part:
+                    break
+                got += part
+                if start < 0:
+                    at = got.find(b"\r\n\r\n")
+                    if at < 0:
+                        if len(got) > PAGE_ASK_HEAD:
+                            return False
+                        continue
+                    start = at + 4
+                    if not re.match(rb"HTTP/1\.[01] 200[ \r]", got):
+                        return False
+                    size = re.search(rb"\r\ncontent-length:[ \t]*([0-9]{1,12})[ \t]*\r\n", got[:start].lower())
+                    if size and int(size.group(1)) != len(body):
+                        return False
+                if len(got) - start > len(body):
+                    return False
+                if size and len(got) - start == len(body):
+                    break   # a server that keeps the line open has said all it will
+            return start >= 0 and bytes(got[start:]) == body
+    except (OSError, ValueError):
+        return False
+
+
 HOST_LOOPBACK = "127.0.0.1"
 
 
@@ -1501,7 +1560,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def page_route(self):
         """True when the page route has taken the request, or when its address has the
-        /h/<id>/page shape read as the route reads it: the part after the folder id decoded
+        /h/<id>/page, /dash or /linked shape read as the route reads it: the part after the folder id decoded
         first, so %70age and page%2F count too. Every answer to such a request carries PAGE_CSP
         and is typed as HTML, refusals made before the route is reached included."""
         if getattr(self, "page_taken", False):
@@ -1521,7 +1580,7 @@ class Handler(BaseHTTPRequestHandler):
         if len(segs) != 4 or segs[0] != "" or segs[1] != "h":
             return False
         rest = unquote(segs[3]).replace("\\", "/")
-        if any(rest == r or rest.startswith(r + "/") for r in ("page", "linked")):
+        if any(rest == r or rest.startswith(r + "/") for r in ("page", "dash", "linked")):
             return True
         # /h/<id>/draft/<project>/<draft id>/page: a page draft, under the same header
         dp = rest.split("/")
@@ -1668,6 +1727,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.sample(parts[1], parts[2:])
         if parts[0] == "page":
             return self.page(parts, business)
+        if parts[0] == "dash":
+            return self.dash(parts, business)
         if parts[0] == "linked":
             return self.linked(parts, business)
         if len(parts) == 1 and parts[0] in SHELL_FILES:
@@ -1752,6 +1813,22 @@ class Handler(BaseHTTPRequestHandler):
             return self.refuse(404, "not found")
         found = home_data().home_page_checked(business, aid, addons_file=self.server.addons_file())
         if not found or os.path.basename(found[0]) != name:
+            return self.refuse(404, "not found")
+        body = home_data().read_page_file(found[0], found[1])
+        if body is None:
+            return self.refuse(404, "not found")
+        self.answer(200, body, PAGE_TYPE)
+
+    def dash(self, parts, business):
+        """/h/<id>/dash/<project id>/<file name>: only the exact file that project's `dashboard:`
+        line in the manifest names, found again on every request. Read only, under PAGE_CSP."""
+        self.page_taken = True
+        if self.cross_site():
+            return self.refuse(403, "forbidden")
+        if len(parts) != 3 or not ENTRY_ID.match(parts[1]):
+            return self.refuse(404, "not found")
+        found = home_data().dashboard_checked(business, parts[1])
+        if not found or os.path.basename(found[0]) != parts[2]:
             return self.refuse(404, "not found")
         body = home_data().read_page_file(found[0], found[1])
         if body is None:
@@ -1931,7 +2008,7 @@ class Handler(BaseHTTPRequestHandler):
             hd, hp = home_data(), home_posts()
             biz, rec = hdr.find(business, project, did, hd, hp)
             found = hdr.file_check(rec, 0, biz, hd, hp) if rec and rec["kind"] == "page" else None
-            body = hd.read_page_file(found[0], found[1]) if found else None
+            body = hd.read_page_file(found[0], found[1], hdr.DRAFT_PAGE_LIMIT) if found else None
             if body is None:
                 return self.refuse(404, "not found")
             return self.answer(200, body, PAGE_TYPE)
@@ -1959,6 +2036,13 @@ class Handler(BaseHTTPRequestHandler):
                 return self.refuse(404, "not found")
             hd, hp = home_data(), home_posts()
             biz, rec = hdr.find(business, project, did, hd, hp)
+            if rec and rec["kind"] == "page" and rec["url"]:
+                found = hdr.file_check(rec, 0, biz, hd, hp)
+                body = hd.read_page_file(found[0], found[1], hdr.DRAFT_PAGE_LIMIT) if found else None
+                # never the home's own address: a page framed from there would share the home's origin
+                alive = body is not None and hdr.page_port(rec["url"]) != self.server.server_address[1] \
+                    and page_serves(rec["url"], body)
+                return self.json_answer(200, {"alive": alive, "url": rec["url"] if alive else None})
             port = hdr.preview_port(rec["url"]) if rec and rec["kind"] in hdr.LIVE_KINDS else None
             if not port:
                 return self.refuse(404, "not found")
@@ -2081,6 +2165,10 @@ class Handler(BaseHTTPRequestHandler):
             k = action_key(secret, act, fid)
             if k:
                 actions[key_name] = "/h/%s/%s?k=%s" % (fid, act, k)
+        dashboards = {}
+        for p in home.get("projects") or []:
+            if isinstance(p.get("dashboard"), dict):
+                dashboards[p["id"]] = "/h/%s/dash/%s/%s" % (fid, p["id"], quote(p["dashboard"]["file"], safe=""))
         linked = []
         for e in home.get("linked") or []:
             if not isinstance(e, dict) or e.get("show") != "shared":
@@ -2103,7 +2191,7 @@ class Handler(BaseHTTPRequestHandler):
         except Exception:  # the drafts count never stops the home from drawing
             drafts_waiting = 0
         doc = {"home": home, "settings": read_settings(), "actions": actions, "addon_pages": pages,
-               "linked": linked, "drafts_waiting": drafts_waiting}
+               "dashboards": dashboards, "linked": linked, "drafts_waiting": drafts_waiting}
         body = json.dumps(doc, ensure_ascii=False).encode("utf-8")
         self.answer(200, body, "application/json; charset=utf-8")
 

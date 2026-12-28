@@ -86,6 +86,8 @@ The JSON document (dates are YYYY-MM-DD, times are local YYYY-MM-DDTHH:MM:SS):
                   project has of its own: marketing for a project named Marketing, while that
                   add-on is activated; the page shows a button to that add-on's tab when the
                   add-on has one),
+      "dashboard": null or {"file": the page file's own name}: the project's own dashboard page,
+                 from the manifest entry's `dashboard:` line (see below), never a path,
       "brief": null or {"file": "brief.md", "purpose", "does", "not_for", "rule"}: each the first
                line of that part of brief.md, or null when it is empty or "not decided yet",
       "continuity": null or {
@@ -95,9 +97,15 @@ The JSON document (dates are YYYY-MM-DD, times are local YYYY-MM-DDTHH:MM:SS):
           "decisions": [up to 5 items of a section whose heading names decisions],
           "updated": {"date", "source": "date-line" | "saved-time"}},
       "tasks": {"open": n, "p1": n, "lines": [{"id", "priority", "status", "section",
-                                               "date", "title", "list"}]},
+                                               "date", "title", "list"}],
+                "found": bool, whether a task list for this project was read (or a task of its own
+                         found in another list), so the page never shows a 0 with no file behind it,
+                "added": open tasks dated in the last 7 days,
+                "first": the 3 oldest priority 1 tasks, shaped like "lines"; undated ones last},
       "files": {"outputs" | "meetings" | "updates":
-                {"folder", "exists", "count", "truncated", "newest": [{"name", "path", "saved"}]}}
+                {"folder", "exists", "count", "truncated", "newest": [{"name", "path", "saved"}],
+                 "added": files created in the last 7 days (by the saved time where the system
+                          keeps no creation time)}}
   }],
   "construction_projects": {"items": [{"id", "name", "path", "in_projects", "job": {"name",
                             "address", "stage"} or null, "copies": [relative folders],
@@ -150,6 +158,16 @@ and never a path: the page names the file only by its add-on id, and the server 
 again on every request with home_page_path (the manifest read fresh, every check run again). Its
 "project" is the project of the `projects:` list whose folder holds the file, the deepest one
 when they nest.
+
+A project's own dashboard: a project's entry under `projects:` may hold one line
+
+    dashboard: outputs/sales-home/sales-home.html
+
+the path of one .html file relative to that project's folder. It passes every check of a
+home_pages file with the project's folder in place of the business folder, so the page always
+sits inside its own project. The home shows it at #project/<name> in place of the default
+dashboard; a line that fails a check is no page, silently, and the default shows. The server
+finds the file again on every request with dashboard_checked.
 
 Folders shared with this person: the only reading outside the business folder (and the
 home folder's own Claude files above). The HQ manifest may hold a top-level block
@@ -238,6 +256,8 @@ WALK_LIMIT = 5000
 NEWEST = 5
 DECISIONS = 5
 TASK_LINES = 200
+FIRST_P1 = 3          # the oldest priority 1 tasks a dashboard names
+NEW_DAYS = 7          # how far back "added" counts
 STARTER_NAME = 'My Business'
 ABOUT_ME_FILES = (('about_me', 'about-me.md'), ('voice', 'voice.md'),
                   ('email_signature', 'email-signature.md'), ('email_template', 'email-template.html'))
@@ -350,13 +370,15 @@ def data_paths(layout, hq):
         return {'manifest': os.path.join(hq, 'manifest.yaml'),
                 'about_me': os.path.join(hq, 'context', 'ABOUT-ME'),
                 'memory': os.path.join(hq, 'context', 'memory'),
-                'task_list': os.path.join(hq, 'live', 'TASKS.md')}
+                'task_list': os.path.join(hq, 'live', 'TASKS.md'),
+                'run_state': os.path.join(hq, 'live', 'state')}
     if layout == 'flat':
         return {'manifest': os.path.join(hq, 'manifest.yaml'),
                 'about_me': os.path.join(hq, 'ABOUT-ME'),
                 'memory': os.path.join(hq, 'memory'),
-                'task_list': os.path.join(hq, 'TASKS.md')}
-    return {'manifest': None, 'about_me': None, 'memory': None, 'task_list': None}
+                'task_list': os.path.join(hq, 'TASKS.md'),
+                'run_state': os.path.join(hq, 'state')}
+    return {'manifest': None, 'about_me': None, 'memory': None, 'task_list': None, 'run_state': None}
 
 
 # ------------------------------------------------------------------ small readers
@@ -546,10 +568,14 @@ def read_manifest(path):
 LABELS = ('design',)   # the only project labels the home shows
 
 
-def project_fields(text, key):
+def project_fields(text, key, lower=True):
     """{project name: value} from the manifest's `projects:` entries that carry a KEY line,
-    the value stripped and lower-cased, empty values left out. Read with PyYAML when it is
-    there, else line by line."""
+    the value stripped and (unless LOWER is false, for a path) lower-cased, empty values left out.
+    Read with PyYAML when it is there, else line by line, where only the lines at an entry's own
+    indent count: a list nested in an entry never ends it."""
+    def clean(v):
+        v = str(v or '').strip()
+        return v.lower() if lower else v
     if not text:
         return {}
     out = {}
@@ -558,7 +584,7 @@ def project_fields(text, key):
         rows = data.get('projects')
         for row in rows if isinstance(rows, list) else []:
             if isinstance(row, dict) and row.get('name') is not None:
-                val = str(row.get(key) or '').strip().lower()
+                val = clean(row.get(key))
                 if val:
                     out.setdefault(str(row['name']).strip(), val)
         return out
@@ -566,26 +592,37 @@ def project_fields(text, key):
     start = next((i + 1 for i, raw in enumerate(lines) if re.match(r'^projects:[ \t]*(#.*)?\r?$', raw)), None)
     if start is None:
         return {}
-    cur = None
+    cur = item_indent = key_indent = None
     for raw in lines[start:]:
         line = raw.rstrip('\r')
         if not line.strip() or line.lstrip().startswith('#'):
             continue
         if not line[:1].isspace() and not line.startswith('-'):
             break
+        indent = len(line) - len(line.lstrip(' \t'))
         body = _strip_comment(line.strip())
-        if body.startswith('- ') or body == '-':
+        item = body.startswith('- ') or body == '-'
+        if item and item_indent is None:
+            item_indent = indent
+        if item and indent == item_indent:
             cur = {}
+            key_indent = indent + 1 + len(body[1:]) - len(body[1:].lstrip(' \t')) if body != '-' else None
             body = body[1:].strip()
-            if body and ':' not in body:
+            if not body:
+                continue
+            if ':' not in body:
                 cur['name'] = _unquote(body)
                 continue
-        if cur is None:
+        elif cur is None:
             continue
+        elif key_indent is None and not item:
+            key_indent = indent   # a bare "-", its keys on the lines below
+        elif item or indent != key_indent:
+            continue   # part of a list or map nested in the entry
         k, sep, v = body.partition(':')
         if sep and k.strip() in ('name', key):
             cur[k.strip()] = _unquote(_strip_comment(v))
-            val = cur.get(key, '').strip().lower()
+            val = clean(cur.get(key))
             if cur.get('name') and val:
                 out.setdefault(cur['name'], val)
     return out
@@ -752,13 +789,47 @@ def home_page_path(folder, addon_id, addons_file=None):
     return found[0] if found else None
 
 
-def read_page_file(path, checked):
+def listed_projects(business, manifest, rows):
+    """[(name, path)] of the manifest's project ROWS that the home shows, each name once. The home
+    shows the business folder and nothing else on the computer: a row whose real folder is the
+    business folder itself, or lies outside it (a path that climbs out, a link that leads out), is
+    left off the page, as the hook leaves it out."""
+    base = os.path.split(manifest)[0] if manifest else business
+    biz = _real(business)
+    out, seen = [], set()
+    for name, ppath in rows:
+        if name in seen:
+            continue
+        seen.add(name)
+        path = _real(os.path.join(base, ppath)) if ppath else os.path.join(business, name)
+        if _real(path) != biz and _inside(biz, _real(path)):
+            out.append((name, path))
+    return out
+
+
+def dashboard_checked(folder, project_id):
+    """(real path, its stat) of the dashboard page the manifest's entry for the project with page id
+    PROJECT_ID names, or None. Reads the manifest fresh and runs every check again; reads nothing
+    else."""
+    layout, business, hq, _clash = find_layout(_real(folder))
+    manifest = data_paths(layout, hq)['manifest']
+    _name, rows, text = read_manifest(manifest)
+    pages = project_fields(text, 'dashboard', lower=False)
+    for name, path in listed_projects(business, manifest, rows):
+        if name in pages and page_id(path) == project_id:
+            return _page_file_stat(path, pages[name])
+    return None
+
+
+def read_page_file(path, checked, limit=None):
     """The bytes of the page file at PATH, or None. CHECKED is the stat home_page_checked took
     when the path passed every check. Between that check and this read a folder on the way
     could be swapped for a link that leads out, so the file is opened without following a link
     in its last part and without waiting on a pipe, and it must still be a regular file of at
-    most PAGE_LIMIT bytes. Where the system names files by number (not on Windows, where the
+    most LIMIT bytes, PAGE_LIMIT unless a caller names another (a page draft may be larger, so
+    home_drafts passes its own). Where the system names files by number (not on Windows, where the
     two stat calls may count differently), it must also be the very file that was checked."""
+    limit = PAGE_LIMIT if limit is None else limit
     flags = os.O_RDONLY | getattr(os, 'O_NOFOLLOW', 0) | getattr(os, 'O_NONBLOCK', 0) \
         | getattr(os, 'O_BINARY', 0) | getattr(os, 'O_NOCTTY', 0)
     try:
@@ -768,14 +839,14 @@ def read_page_file(path, checked):
     try:
         with os.fdopen(fd, 'rb') as fh:
             st = os.fstat(fh.fileno())
-            if not stat.S_ISREG(st.st_mode) or st.st_size > PAGE_LIMIT:
+            if not stat.S_ISREG(st.st_mode) or st.st_size > limit:
                 return None
             if os.name != 'nt' and (st.st_dev, st.st_ino) != (checked.st_dev, checked.st_ino):
                 return None
-            body = fh.read(PAGE_LIMIT + 1)
+            body = fh.read(limit + 1)
     except (OSError, ValueError):
         return None
-    return body if len(body) <= PAGE_LIMIT else None
+    return body if len(body) <= limit else None
 
 
 # ------------------------------------------------------------------ folders shared with this person
@@ -1420,9 +1491,21 @@ def is_system_file(name):
     return name.startswith('.') or name.lower() in SYSTEM_FILES
 
 
-def newest_files(folder, now_limit=None):
-    """Count every file under FOLDER (hidden and system files skipped) and keep the newest few."""
-    out = {'folder': folder, 'exists': os.path.isdir(folder), 'count': 0, 'truncated': False, 'newest': []}
+def _created(st):
+    """When the file with stat ST was made: its creation time on a Mac and on Windows, its saved
+    time on a system that keeps none."""
+    born = getattr(st, 'st_birthtime', None)
+    if born:
+        return born
+    return st.st_ctime if os.name == 'nt' else st.st_mtime
+
+
+def newest_files(folder, now=None):
+    """Count every file under FOLDER (hidden and system files skipped), keep the newest few, and
+    count as "added" those created in the NEW_DAYS before NOW (a time stamp)."""
+    out = {'folder': folder, 'exists': os.path.isdir(folder), 'count': 0, 'truncated': False, 'newest': [],
+           'added': 0}
+    since = (time.time() if now is None else now) - NEW_DAYS * 86400
     if not out['exists']:
         return out
     seen = []
@@ -1437,9 +1520,12 @@ def newest_files(folder, now_limit=None):
                 out['truncated'] = True
                 break
             p = os.path.join(dirpath, n)
-            t = _mtime(p)
-            if t is not None:
-                seen.append((t, p))
+            try:
+                st = os.stat(p)
+            except (OSError, ValueError):
+                continue
+            seen.append((st.st_mtime, p))
+            out['added'] += _created(st) >= since
         if out['truncated']:
             break
     out['count'] = min(walked, WALK_LIMIT)
@@ -1947,14 +2033,24 @@ def job_facts(folder):
 
 # ------------------------------------------------------------------ the whole page
 
-def _fill_record(p, ts):
-    """Add continuity, tasks and files to a project or construction item P, in place."""
+def _fill_record(p, ts, found, now):
+    """Add continuity, tasks and files to a project or construction item P, in place. TS are its
+    open tasks, FOUND whether a task list for it was read, NOW the time the page is read."""
+    keys = ('id', 'priority', 'status', 'section', 'date', 'title', 'list')
+    since = (now - datetime.timedelta(days=NEW_DAYS)).strftime('%Y-%m-%d')
+    p1 = [t for t in ts if t['priority'] == 'P1']
     p['continuity'] = read_continuity(p['path']) if p['exists'] else None
     p['brief'] = read_brief(p['path']) if p['exists'] else None
-    p['tasks'] = {'open': len(ts), 'p1': sum(1 for t in ts if t['priority'] == 'P1'),
-                  'lines': [{k: t[k] for k in ('id', 'priority', 'status', 'section', 'date', 'title', 'list')}
-                            for t in ts[:TASK_LINES]]}
-    p['files'] = {key: newest_files(os.path.join(p['path'], *rel)) for key, rel in FILE_FOLDERS}
+    p['tasks'] = {'open': len(ts), 'p1': len(p1),
+                  # past the cap every priority 1 task still makes the list
+                  'lines': [{k: t[k] for k in keys} for t in
+                            (ts if len(ts) <= TASK_LINES else sorted(ts, key=lambda t: t['priority'] != 'P1'))[:TASK_LINES]],
+                  'found': bool(found or ts),
+                  'added': sum(1 for t in ts if t['date'] and t['date'] > since),
+                  # sorted() keeps the list's own order among tasks of one date
+                  'first': [{k: t[k] for k in keys}
+                            for t in sorted(p1, key=lambda t: t['date'] or '9999')[:FIRST_P1]]}
+    p['files'] = {key: newest_files(os.path.join(p['path'], *rel), now.timestamp()) for key, rel in FILE_FOLDERS}
 
 
 def _inside(parent, child):
@@ -1975,26 +2071,17 @@ def read_home(folder, addons_file=None, now=None, job_seconds=JOB_SCAN_SECONDS):
     name_source = 'manifest'
     if not name or name == STARTER_NAME:
         name, name_source = os.path.basename(business.rstrip(os.sep)) or business, 'folder'
-    base = os.path.split(dp['manifest'])[0] if dp['manifest'] else business
+    dash_lines = project_fields(_text, 'dashboard', lower=False)
 
     projects = []
-    seen_names = []
-    biz_real = _real(business)
-    for pname, ppath in projects_raw:
-        if pname in seen_names:
-            continue
-        seen_names.append(pname)
-        path = _real(os.path.join(base, ppath)) if ppath else os.path.join(business, pname)
-        # The home shows the business folder and nothing else on the computer: a row whose
-        # real folder is the business folder itself, or lies outside it (a path that climbs
-        # out, a link that leads out), is left off the page, as the hook leaves it out.
-        if _real(path) == biz_real or not _inside(biz_real, _real(path)):
-            continue
+    for pname, path in listed_projects(business, dp['manifest'], projects_raw):
+        page = _page_file_stat(path, dash_lines[pname]) if pname in dash_lines else None
         projects.append({'id': page_id(path), 'name': pname, 'path': path, 'exists': os.path.isdir(path),
                          'has_job_json': os.path.isfile(os.path.join(path, 'job.json')),
                          'shown': shown_name(pname), 'starter': is_starter(pname),
                          'makes_projects': bool(starters()) and pname == starters().CHIEF,
-                         'label': labels.get(pname), 'home_tab': None})
+                         'label': labels.get(pname), 'home_tab': None,
+                         'dashboard': {'file': os.path.basename(page[0])} if page else None})
 
     info, lists, reg = task_lists(dp['manifest'], dp['task_list'])
     by, total, untracked = tasks_by_project([p['name'] for p in projects], lists, reg)
@@ -2002,8 +2089,10 @@ def read_home(folder, addons_file=None, now=None, job_seconds=JOB_SCAN_SECONDS):
     info['p1'] = sum(1 for t in total if t['priority'] == 'P1')
     info['untracked_open'] = untracked
 
+    # The one list for every project, or the project's own.
+    has_list = lambda n: any(owner is None or owner == n for _path, owner in lists)
     for p in projects:
-        _fill_record(p, by.get(p['name'], []))
+        _fill_record(p, by.get(p['name'], []), has_list(p['name']), now)
 
     jobs = {'items': [], 'truncated': False, 'timed_out': False, 'limit': JOB_SCAN_LIMIT, 'depth': JOB_SCAN_DEPTH}
     if layout != 'ambiguous' and os.path.isdir(business):
@@ -2015,7 +2104,7 @@ def read_home(folder, addons_file=None, now=None, job_seconds=JOB_SCAN_SECONDS):
     jobs['count'] = len(jobs['items'])
     job_tasks, _t, _u = tasks_by_project([j['name'] for j in jobs['items']], lists, reg)
     for j in jobs['items']:
-        _fill_record(j, job_tasks.get(j['name'], []))
+        _fill_record(j, job_tasks.get(j['name'], []), has_list(j['name']), now)
         del j['exists']
 
     installed = read_plugins(business, [p['path'] for p in projects if p['exists']])

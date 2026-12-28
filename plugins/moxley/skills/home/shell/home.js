@@ -47,6 +47,8 @@
         }
       home.home_pages is {"<add-on id>": {"file", "project"}}: the page file's name and the "id"
       of the project whose folder holds it, or null. It never holds a path.
+      "dashboards" (optional) is {"<project id>": <address of the page that project's own
+      `dashboard:` manifest line names>}. Section 13 says which dashboard a project opens.
       "linked" (optional) is a list, one entry per folder shared with this person:
         {"id": 12 hex characters, "name", "via": text or null,
          "modules": [{"id": <add-on id>, "url": <address of that module's page>}],
@@ -90,8 +92,7 @@
                                  so when the look changes the home posts {type:"merlin-home", v:1,
                                  look:"<look>"} to it with target "*"; the message carries only
                                  the look. The project whose "id" is home.home_pages[<add-on
-                                 id>].project gets an "Open dashboard" link to #<add-on id> on its
-                                 card and on its project page; no other project shows it. This
+                                 id>].project has that tab as its dashboard (section 13). This
                                  wins over every row below.
         activated, url set       the link opens url in a frame, with merlin-home=1 and
                                  look=<light|dark> added to its query. When the look changes
@@ -99,7 +100,8 @@
                                  frame, aimed at the frame address's own origin.
         activated, card set      the link opens the add-on's page of project cards in the home
                                  (#<add-on id>). A card opens that project's dashboard address in a
-                                 new frame (#<add-on id>/<project id>), the same query added. Its
+                                 new frame (#<add-on id>/<project id>), the same query added, or the
+                                 default dashboard (section 13) while it has no address. Its
                                  "Field app" button is a plain link to the card's field_app address.
                                  Folders holding the marker file then show only there, never on
                                  Projects. With card projects and no regular ones, an empty address
@@ -220,6 +222,17 @@
       that address with history.replaceState, and close sets #marketing back the same way. When
       drawn, window.MERLIN_PREVIEW_READY is {card, posts: [{id, chars, media}]}, for a chat's
       check.
+
+  13. Every project has a dashboard (ENG185, 2026-12-28), and every project card a button to it. The
+      first of these that a project has:
+        its own page     "dashboards"[<project id>], framed at the project's own address like a page
+                         from the business folder (merlin-home=1 and look added, the look message
+                         with target "*", not inert, no tour), under the key project|<project id>
+        a built-in one   the add-on tab that holds it (Marketing, Training) or its built job page
+        the default      the project page: one headline, up to four number tiles, a "What needs you"
+                         box with one button, then the project's lists
+      A project's own address is #project/<name>, a construction project's #<add-on id>/<project id>.
+      On the default, a number whose file is missing has no tile, and nothing is estimated.
 */
 (function () {
   'use strict';
@@ -356,6 +369,7 @@
   var SETTINGS = { menu: 'top', look: 'light' };
   var ACTIONS = {};
   var PAGES = {};
+  var DASH = {};
   var LINKED = [];
   var state = { kind: 'reg', filt: 'all', frameKey: null, frameSrc: null, frameLive: false, framePage: false, tour: null };
 
@@ -540,9 +554,18 @@
     return a.state === 'activated' || !!a.page;
   }
 
+  /* The dashboard project P opens (section 13): {hash, page} for its own page, {hash, tab: <add-on>}
+     for an add-on's tab, {hash} for the default. Never null. */
+  function dashboardOf(p) {
+    var here = '#project/' + encodeURIComponent(p.name);
+    if (DASH[p.id]) return { hash: here, page: DASH[p.id] };
+    var tab = tabOf(p);
+    return tab ? { hash: '#' + tab.id, tab: tab } : { hash: here };
+  }
+
   /* The add-on whose page lives in this project's folder, else the lit add-on the project's
      `home:` manifest line names (a Marketing project links to the Marketing tab), or null. */
-  function dashboardOf(p) {
+  function tabOf(p) {
     var own = (HOME && HOME.home_pages) || {};
     var mine = (HOME && HOME.own_pages) || {};
     var all = addons();
@@ -560,6 +583,14 @@
   /* "Open the Marketing tab": the button that names the add-on's tab. */
   function tabLabel(a) {
     return 'Open the ' + (a.label || a.name || a.id) + ' tab';
+  }
+
+  function cleanDashboards(d) {
+    var out = {};
+    Object.keys(d && typeof d === 'object' ? d : {}).forEach(function (id) {
+      if (/^[0-9a-f]{12}$/.test(id) && typeof d[id] === 'string' && d[id]) out[id] = d[id];
+    });
+    return out;
   }
 
   /* The add-on's sample businesses: [{id, label, url}]. With no list from the server, its one
@@ -707,15 +738,11 @@
     if (days != null) add(meta, el('span', days >= STALE_DAYS ? 'stale' : '', ago(days)));
     add(c, meta);
     var foot = el('div', 'foot');
-    var dash = dashboardOf(p);
-    if (dash) {
-      var d = el('a', 'btn');
-      d.href = '#' + dash.id;
-      add(d, icon('arrow'), 'Open dashboard');
-      add(foot, d);
-    }
+    var d = el('a', 'btn');
+    d.href = dashboardOf(p).hash;
+    add(foot, add(d, icon('arrow'), 'Open dashboard'));
     if (p.path && p.id) add(foot, claudeButton(el('a', 'ghost', 'Open in Claude'), p.id));
-    if (foot.childNodes.length) add(c, foot);
+    add(c, foot);
     return c;
   }
 
@@ -724,16 +751,14 @@
   }
 
   /* One construction project, in the Projects card style. The card opens its dashboard inside the
-     home. "Field app" is the construction dashboard server's own button address: a plain link, so
+     home: the built job page, or the default dashboard until one is built. "Field app" is the construction dashboard server's own button address: a plain link, so
      the server's own checks decide what opens, and a 204 answer leaves the home where it is. */
   function constructionCard(j, conAddon) {
-    var go = j.dashboard ? '#' + conAddon.id + '/' + encodeURIComponent(j.id) : null;
-    var c = el('div', 'card pc' + (go ? ' click' : ''));
-    if (go) {
-      c.tabIndex = 0;
-      c.setAttribute('role', 'link');
-      c.dataset.go = go;
-    }
+    var go = '#' + conAddon.id + '/' + encodeURIComponent(j.id);
+    var c = el('div', 'card pc click');
+    c.tabIndex = 0;
+    c.setAttribute('role', 'link');
+    c.dataset.go = go;
     c.setAttribute('aria-label', j.name);
     var who = el('div');
     who.style.minWidth = '0';
@@ -745,19 +770,16 @@
     if (typeof j.needs_you === 'number') add.apply(null, [add(meta, el('span')).lastChild].concat(needsWords(j.needs_you)));
     add(c, meta);
     var foot = el('div', 'foot');
-    if (go) {
-      var open = el('a', 'btn');
-      open.href = go;
-      add(open, icon('arrow'), 'Open dashboard');
-      add(foot, open);
-    }
+    var open = el('a', 'btn');
+    open.href = go;
+    add(foot, add(open, icon('arrow'), 'Open dashboard'));
     if (j.field_app) {
       var fa = el('a', 'ghost', 'Field app');
       fa.href = j.field_app;
       add(foot, fa);
     }
     if (j.path && j.id) add(foot, claudeButton(el('a', 'ghost', 'Open in Claude'), j.id));
-    if (foot.childNodes.length) add(c, foot);
+    add(c, foot);
     return c;
   }
 
@@ -841,7 +863,8 @@
     return { card: c, list: ul, src: function (s) { add(c, el('div', 'src', s)); } };
   }
 
-  function fillList(ul, rows, first, total) {
+  /* A long task list keeps every priority 1 task, so what it holds is not simply the newest: it passes `mixed`. */
+  function fillList(ul, rows, first, total, mixed) {
     rows.forEach(function (r, i) {
       if (i >= first) r.hidden = true;
       ul.appendChild(r);
@@ -850,7 +873,8 @@
       var li = el('li');
       var b = el('button', 'tl');
       b.type = 'button';
-      var openText = total === rows.length ? 'Show all ' + total : 'Show the ' + rows.length + ' newest';
+      var openText = total === rows.length ? 'Show all ' + total
+        : mixed ? 'Show ' + rows.length + ' of ' + total : 'Show the ' + rows.length + ' newest';
       b.textContent = openText;
       b.addEventListener('click', function () {
         var open = b.dataset.open !== '1';
@@ -882,19 +906,111 @@
     return k.card;
   }
 
-  function drawProject(p) {
-    $('#pkind').textContent = 'Project';
+  /* The full record behind a construction card (its notes, tasks and files), named as the card is. */
+  function jobRecord(cp) {
+    var all = ((HOME.construction_projects || {}).items || []).concat(HOME.projects || []);
+    var rec = all.filter(function (r) { return r.id === cp.id; })[0] || { id: cp.id, name: cp.name, path: cp.path };
+    var out = {};
+    Object.keys(rec).forEach(function (k) { out[k] = rec[k]; });
+    out.shown = cp.name;
+    return out;
+  }
+
+  /* The headline: one sentence each from the priority 1 count and the last update. */
+  function headline(p) {
+    var t = p.tasks, days = updatedDays(p), out = [];
+    if (t && t.found) out.push(t.p1 ? t.p1 + ' priority 1 task' + (t.p1 === 1 ? '.' : 's.') : 'Nothing at priority 1.');
+    if (days != null) out.push(ago(days).replace('u', 'U') + '.');
+    return out.join(' ') || 'No notes or tasks yet.';
+  }
+
+  /* The number tiles, [label, number, line below]. A number whose file is missing has no tile. */
+  function tilesOf(p) {
+    var t = p.tasks, days = updatedDays(p), f = p.files && p.files.outputs, out = [];
+    if (t && t.found) {
+      var oldest = t.first && t.first[0] && t.first[0].date;
+      out.push(['Priority 1 tasks', t.p1, !t.p1 ? 'none right now' : oldest ? 'oldest from ' + fmtShort(oldest) : '']);
+      out.push(['Open tasks', t.open, (t.added || 'none') + ' added in the last 7 days']);
+    }
+    if (days != null) {
+      out.push(['Last update', days ? days + (days === 1 ? ' day' : ' days') : 'Today',
+        (days ? 'since ' : '') + fmtShort(p.continuity.updated.date)]);
+    }
+    /* past the file cap the count is a floor, so it says so, and a floor of 0 says nothing */
+    if (f && f.exists && (f.added || !f.truncated)) {
+      out.push(['New files', f.added + (f.truncated ? '+' : ''), 'in the last 7 days']);
+    }
+    return out;
+  }
+
+  /* The top block of the default dashboard (version [A], picked 2026-12-28): the tiles, then what
+     needs the person. Returns true when the box holds the next move, so no card repeats it. */
+  function drawTop(p, tab) {
+    var box = $('#ptop');
+    box.textContent = '';
+    var tiles = tilesOf(p);
+    if (tiles.length) {
+      var row = el('div', 'tiles');
+      tiles.forEach(function (x) {
+        add(row, add(el('div', 'tile'), el('div', 'lab', x[0]), el('div', 'tn', String(x[1])), el('div', 'ts', x[2])));
+      });
+      add(box, row);
+    }
+    var t = p.tasks || {}, first = t.first || [];
+    var move = !first.length && p.continuity && p.continuity.next_move;
+    if (first.length || move) {
+      var needs = el('div', 'needs');
+      var pill = first.length ? el('span', 'pill act', t.p1 + (t.p1 === 1 ? ' needs you' : ' need you')) : null;
+      add(needs, add(el('div', 'nh'), pill, el('h2', null, first.length ? 'What needs you' : 'Next move')));
+      if (first.length) {
+        var ol = el('ol');
+        first.forEach(function (x) {
+          var words = plain(x.title || '(no title)');
+          var li = el('li', null, words);
+          li.title = words;   /* the line is cut to fit; hovering shows the rest */
+          add(ol, li);
+        });
+        add(needs, ol);
+        if (t.p1 > first.length) add(needs, el('div', 'src', (t.p1 - first.length) + ' more in Open tasks below'));
+      } else {
+        add(needs, el('p', 'nm1', plain(move)), el('div', 'src', 'from CONTINUITY.md'));
+      }
+      var acts = el('div', 'acts');
+      if (p.path && p.id) add(acts, claudeButton(el('a', 'nextbtn', 'Open ' + shownName(p) + ' in Claude \u2192'), p.id));
+      if (move && tab) add(acts, tabLink(tab, 'btn'));
+      if (acts.childNodes.length) add(needs, acts);
+      add(box, needs);
+    }
+    box.hidden = !box.childNodes.length;
+    return !!move;
+  }
+
+  function tabLink(tab, cls) {
+    var a = el('a', cls, tabLabel(tab) + ' \u2192');
+    a.href = '#' + tab.id;
+    a.dataset.tab = tab.id;
+    return a;
+  }
+
+  /* The default dashboard. JOB is the construction card it belongs to, or nothing. */
+  function drawProject(p, job) {
+    $('#pbackT').textContent = job ? 'Construction' : 'Projects';
+    $('#pback').href = job ? '#construction' : '#projects';
+    $('#pkind').textContent = job ? 'Construction' + (job.stage ? ' \u00b7 ' + job.stage : '') : 'Project';
     $('#pname').textContent = shownName(p);
+    $('#phero').textContent = headline(p);
     var c = p.continuity;
     var status = c && c.status;
     $('#pstate').textContent = status ? plain(status) : '';
     $('#pstate').hidden = !status;
+    var tab = job ? null : tabOf(p);
+    var moved = drawTop(p, tab);
+    /* the button sits in the "What needs you" box; with no box it sits beside the headline */
     var cl = $('#pclaude');
-    if (p.path && p.id) { claudeButton(cl, p.id); cl.hidden = false; } else { cl.removeAttribute('href'); delete cl.dataset.claude; cl.hidden = true; }
+    if (p.path && p.id && !$('#ptop .needs')) { claudeButton(cl, p.id); cl.hidden = false; } else { cl.removeAttribute('href'); delete cl.dataset.claude; cl.hidden = true; }
     var fo = $('#pfolder');
     fo.dataset.id = p.id || '';
     fo.hidden = !p.id;
-    var dash = dashboardOf(p);
 
     var cards = $('#pcards');
     cards.textContent = '';
@@ -914,18 +1030,16 @@
       cards.appendChild(ov);
     }
 
-    var nx = el('div', 'card nx');
-    add(nx, el('div', 'lab', 'Next move'));
-    if (c && c.next_move) add(nx, el('p', null, plain(c.next_move))).lastChild.style.margin = '0';
-    else add(nx, el('p', 'saved none', 'No next move yet. It shows up here once Moxley saves your work.'));
-    if (dash) {
-      var go = el('a', 'nextbtn', tabLabel(dash) + ' \u2192');
-      go.href = '#' + dash.id;
-      add(nx, go);
+    if (!moved) {
+      var nx = el('div', 'card nx');
+      add(nx, el('div', 'lab', 'Next move'));
+      if (c && c.next_move) add(nx, el('p', null, plain(c.next_move))).lastChild.style.margin = '0';
+      else add(nx, el('p', 'saved none', 'No next move yet. It shows up here once Moxley saves your work.'));
+      if (tab) add(nx, tabLink(tab, 'nextbtn'));
+      var days = updatedDays(p);
+      add(nx, el('div', 'src', 'from CONTINUITY.md' + (days != null ? ' · ' + ago(days) + ' (' + fmtShort(c.updated.date) + ')' : '')));
+      cards.appendChild(nx);
     }
-    var days = updatedDays(p);
-    add(nx, el('div', 'src', 'from CONTINUITY.md' + (days != null ? ' · ' + ago(days) + ' (' + fmtShort(c.updated.date) + ')' : '')));
-    cards.appendChild(nx);
 
     /* A new project: one Getting started list in place of five empty boxes. Each box comes
        back as soon as anything is saved in it. */
@@ -969,7 +1083,7 @@
         if (rank(x) < 4) add(li, el('span', 'pill' + (x.priority === 'P1' ? ' act' : ''), 'Priority ' + x.priority.slice(1)));
         add(li, el('span', 'tt', plain(x.title || '(no title)')));
         return li;
-      }), FIRST_TASKS, t.open);
+      }), FIRST_TASKS, t.open, true);
     }
     var listFile = lines.length && lines[0].list ? base(lines[0].list) : (HOME.tasks && HOME.tasks.lists && HOME.tasks.lists[0] ? base(HOME.tasks.lists[0]) : 'TASKS.md');
     tk.src('from ' + listFile);
@@ -2848,6 +2962,8 @@
      remembered per project in this browser. */
   var DR_LIVE = { email: true, text: true };
   var DR_PREVIEW = /^http:\/\/127\.0\.0\.1:[0-9]{2,5}\/$/;
+  /* a page draft's own address (drafts-window-all-assets 2026-12-28): no query, no # */
+  var DR_PAGE = /^http:\/\/127\.0\.0\.1:[0-9]{2,5}\/[A-Za-z0-9._~!$&()*+,;=:@%\/-]{0,400}$/;
   if (!ICONS.play) ICONS.play = '<path d="M8 5v14l11-7z"/>';
   var DR_STATUS = { draft: 'Draft', approved: 'Approved', 'not-approved': 'Not approved', 'not-picked': 'Not picked',
     done: 'Done', sent: 'Sent' };
@@ -2858,6 +2974,8 @@
       typeof d.title === 'string' && Array.isArray(d.files) && DR_STATUS[d.status] &&
       d.files.every(function (f) { return f && (f.url === null || (typeof f.url === 'string' && f.url.indexOf(base) === 0)); }) &&
       (!DR_LIVE[d.kind] || (typeof d.preview === 'string' && DR_PREVIEW.test(d.preview) &&
+        typeof d.alive === 'string' && d.alive.indexOf(base) === 0)) &&
+      (d.kind !== 'page' || !d.preview || (typeof d.preview === 'string' && DR_PAGE.test(d.preview) &&
         typeof d.alive === 'string' && d.alive.indexOf(base) === 0)) &&
       (d.session === undefined || d.session === null || typeof d.session === 'string');
   }
@@ -2936,7 +3054,8 @@
     prev.id = 'dwPrev';
     var next = pvBtn('pv-ic', 'Next draft', '›');
     next.id = 'dwNext';
-    var done = pvBtn('dwdone', 'Done: take this draft off the waiting list', 'Done · take off the list');
+    var done = pvBtn('dwdone', 'Done: take this draft off the waiting list', '');
+    done.appendChild(add(el('span', null, 'Done'), el('span', 'dwlong', ' · take off the list')));
     done.id = 'dwDone';
     var min = pvBtn('pv-ic', 'Put away', '–');
     min.id = 'dwMin';
@@ -2979,6 +3098,7 @@
     var d = dr.cur, f = d && d.files[dr.n];
     if (!f || !f.url) return;
     if (d.kind === 'image') zvOpen('image', f.url, d.title);
+    else if (d.kind === 'page' && dr.liveUrl) zvOpen('page', dr.liveUrl, d.title);
     else if (d.kind === 'page') {
       var u;
       try { u = withParams(f.url, { 'merlin-home': '1', look: SETTINGS.look }); } catch (x) { u = f.url; }
@@ -3021,6 +3141,8 @@
     doneBtn.disabled = !!dr.busy;
     var stage = $('#dwStage');
     dr.pageKey = null;
+    dr.liveUrl = null;
+    dr.liveTok = null;
     box.classList.toggle('dwpg', d.kind === 'page' || d.kind === 'email');
     box.classList.toggle('dwtx', d.kind === 'text');
     box.classList.toggle('dwlv', !!DR_LIVE[d.kind]);
@@ -3038,15 +3160,8 @@
     $('#dwBig').hidden = !(f && f.url && (d.kind === 'image' || d.kind === 'page'));
     if (!f || !f.url) add(stage, add(el('div', 'pv-empty'), el('b', null, 'This file is no longer there'), el('span', null, f ? f.name : '')));
     else if (DR_LIVE[d.kind]) drLive(stage, d, f);
-    else if (d.kind === 'page') {
-      var fr = el('iframe', 'dwpage');
-      fr.title = d.title;
-      /* no sandbox attribute: the server's page header locks it down, and the Claude browser
-         pane leaves a frame with one blank (see openFrame) */
-      dr.pageKey = drFrameKey(d);
-      try { fr.src = withParams(f.url, { 'merlin-home': '1', look: SETTINGS.look }); } catch (x) { fr.src = 'about:blank'; }
-      stage.appendChild(fr);
-    }
+    else if (d.kind === 'page' && d.preview) drLivePage(stage, d, f);
+    else if (d.kind === 'page') stage.appendChild(drFilePage(d, f));
     else if (d.kind === 'video') {
       var v = el('video', 'dwmedia');
       v.controls = true;
@@ -3166,6 +3281,42 @@
       });
   }
 
+  /* A page draft shown from its file. */
+  function drFilePage(d, f) {
+    var fr = el('iframe', 'dwpage');
+    fr.title = d.title;
+    /* no sandbox attribute: the server's page header locks it down, and the Claude browser
+       pane leaves a frame with one blank (see openFrame) */
+    dr.pageKey = drFrameKey(d);
+    try { fr.src = withParams(f.url, { 'merlin-home': '1', look: SETTINGS.look }); } catch (x) { fr.src = 'about:blank'; }
+    return fr;
+  }
+
+  /* A page draft that loads its own files: the address that serves it, while that still answers
+     with the file as it is on disk; else the file by itself, with a line that says so. */
+  function drLivePage(stage, d, f) {
+    var wait = add(el('div', 'pv-empty'), el('b', null, 'Opening the page…'));
+    var tok = dr.liveTok = {};
+    stage.appendChild(wait);
+    fetchFor(d.alive, PV_TIMEOUT, function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) { return !!j && j.alive === true; }, function () { return false; })
+      .then(function (alive) {
+        if (dr.cur !== d || dr.liveTok !== tok) return;
+        wait.remove();
+        if (!alive) {
+          stage.appendChild(add(el('div', 'dwclosed'), 'Some pictures may be missing. Ask ',
+            el('b', null, d.session || 'Claude'), ' to reopen it.'));
+          stage.appendChild(drFilePage(d, f));
+          return;
+        }
+        var fr = el('iframe', 'dwpage');
+        fr.title = d.title;
+        dr.liveUrl = d.preview;
+        fr.src = d.preview;
+        stage.appendChild(fr);
+      });
+  }
+
   /* – and ✕: the draft goes away as a chip on its project's page, and stays there. */
   function drMinimize() {
     if (!dr.cur) return drCloseWin();
@@ -3246,6 +3397,7 @@
     dr.box.classList.remove('dwpg');
     dr.cur = null;
     dr.pageKey = null;
+    dr.liveUrl = null;
     if (quiet) return;
     if (dr.opener && dr.opener.focus) { try { dr.opener.focus(); } catch (e) { /* gone */ } }
   }
@@ -3275,6 +3427,8 @@
   }
 
   function drBackground(d) {
+    /* a folder on no project list has no page of its own */
+    if (d && d.listed === false) return '#projects';
     if (d && DR_LIVE[d.kind]) {
       var lp = findProject(d.project);
       return lp ? '#project/' + encodeURIComponent(lp.name) : '#' + homeView();
@@ -3351,6 +3505,13 @@
     $('#q').value = '';
   }
 
+  /* A project's own dashboard page, in the home (section 13). */
+  function openOwn(id, name) {
+    showView('plugin');
+    drawBanner({ id: '', samples: [] }, false);
+    openFrame('project|' + id, { name: name, page: DASH[id] }, false, null, true);
+  }
+
   function route() {
     if (!HOME) return;
     var raw = (location.hash || '#' + homeView()).slice(1);
@@ -3367,7 +3528,6 @@
       var cid = '';
       try { cid = decodeURIComponent(parts.slice(1).join('/')); } catch (e) { cid = ''; }
       cp = findCardProject(cid);
-      if (!cp || !cp.dashboard) cp = null;
     }
     var p = null;
     if (v === 'project') {
@@ -3410,10 +3570,16 @@
       if (postKey) { pvOpen(postKey, false); return; }
     } else if (a) {
       var pre = showsSample(a);
-      if (cp && !pre) {
+      if (cp && !pre && DASH[cp.id]) {
+        openOwn(cp.id, cp.name);
+      } else if (cp && !pre && cp.dashboard) {
         showView('plugin');
         drawBanner(a, false);
         openFrame(a.id + '|project|' + cp.id, { name: cp.name, url: cp.dashboard }, false);
+      } else if (cp && !pre) {
+        closeFrame();
+        showView('project');
+        drawProject(jobRecord(cp), cp);
       } else if (pre || a.url) {
         var sid = '';
         if (pre && parts.length > 1) {
@@ -3430,6 +3596,9 @@
         drawProjects();
       }
       light(a.id);
+    } else if (p && DASH[p.id]) {
+      openOwn(p.id, shownName(p));
+      light('projects');
     } else {
       closeFrame();
       if (v === 'projects') { setKind('reg'); showView('projects'); drawProjects(); }
@@ -3496,6 +3665,7 @@
     if (!HOME || typeof HOME !== 'object') { failed(); return; }
     ACTIONS = DATA.actions && typeof DATA.actions === 'object' ? DATA.actions : {};
     PAGES = DATA.addon_pages && typeof DATA.addon_pages === 'object' ? DATA.addon_pages : {};
+    DASH = cleanDashboards(DATA.dashboards);
     LINKED = cleanLinked(DATA.linked);
     var s = DATA.settings || {};
     applyLook(s.look || H.getAttribute('data-mode'));

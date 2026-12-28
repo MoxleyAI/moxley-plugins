@@ -126,7 +126,8 @@ main{position:relative;z-index:1}
 .view.on{display:block}
 .lab{font:500 10px/1.4 var(--label);letter-spacing:.14em;text-transform:uppercase;color:var(--app-faint)}
 .head{padding-top:36px}
-.hero{font:italic 500 34px/1.14 var(--moment);letter-spacing:-.015em;margin:10px 0 8px;max-width:26ch}
+/* The one hero line of a page (app-v1 section 4): Inter 600, 36px, upright, in ink. */
+.hero{font:600 36px/1.12 var(--ui);letter-spacing:-.03em;margin:8px 0;color:var(--app-ink);text-wrap:balance}
 h1{font:600 22px/1.25 var(--ui);letter-spacing:-.01em;margin:10px 0 6px;overflow-wrap:anywhere}
 h2{font:600 16px/1.3 var(--ui);margin:6px 0 4px}
 .lead{color:var(--app-muted);max-width:60ch;margin:0}
@@ -399,9 +400,36 @@ html[data-mode="light"] .nl .drn{color:#fff}
 .drbar .ghost:disabled{opacity:.35}
 @media (max-width:820px){.dwbody{grid-template-columns:1fr}.dwinfo{max-height:30vh}}
 
+/* ---------- the shared top block of a dashboard: tiles, then what needs you (ENG185, version [A], 2026-12-28) ----------
+   Values from updates/builds/project-dashboards/mockups/build.py. */
+.dframe{--tile:rgba(4,8,15,.55);--frame-bg:linear-gradient(170deg,rgba(24,40,70,.46),rgba(9,17,31,.34));--frame-edge:rgba(165,194,255,.24);
+  --card-bg:linear-gradient(180deg,rgba(30,46,78,.40),rgba(14,24,44,.26));--card-edge:rgba(255,255,255,.14);
+  --card-light:inset 0 1px 0 rgba(255,255,255,.22),inset 0 0 0 .5px rgba(255,255,255,.06);
+  display:grid;gap:16px;margin-top:20px;padding:16px;border-radius:16px;border:1px solid var(--frame-edge);background:var(--frame-bg);
+  backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px)}
+html[data-mode="light"] .dframe{--tile:rgba(255,255,255,.78);--frame-bg:linear-gradient(170deg,rgba(255,255,255,.46),rgba(255,255,255,.26));
+  --frame-edge:rgba(255,255,255,.95);--card-bg:linear-gradient(180deg,rgba(255,255,255,.74),rgba(255,255,255,.46));--card-edge:rgba(255,255,255,.95);
+  --card-light:inset 0 1px 0 #fff,0 0 0 1px rgba(11,20,37,.05)}
+.tiles{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:12px}
+.tile{display:flex;flex-direction:column;min-width:0;min-height:112px;padding:13px 14px 14px;border-radius:12px;border:1px solid var(--app-rule-soft);background:var(--tile)}
+.tn{margin-top:8px;font:600 28px/1.15 var(--ui);letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.ts{margin-top:2px;color:var(--app-muted);font-size:12.5px}
+.needs{display:flex;flex-direction:column;min-width:0;padding:14px 16px 16px;border-radius:12px;border:1px solid var(--card-edge);background:var(--card-bg);box-shadow:var(--card-light)}
+.nh{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-bottom:6px}
+.nh h2{margin:0;font:600 15px/1.4 var(--ui);letter-spacing:-.01em}
+.needs ol{list-style:none;margin:0;padding:0;counter-reset:n}
+.needs li{counter-increment:n;position:relative;padding:9px 0 9px 30px;border-top:1px solid var(--app-rule-soft);color:var(--app-ink);font-weight:600;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.needs li:first-child{border-top:0}
+.needs li::before{content:counter(n);position:absolute;left:0;top:9px;width:20px;height:20px;border-radius:6px;border:1px solid var(--app-rule);
+  font:400 10.5px/19px var(--label);text-align:center;color:var(--app-faint)}
+.needs .nm1{margin:0 0 6px;color:var(--app-muted);overflow-wrap:anywhere}
+.needs .acts{margin-top:14px}
+@media (max-width:760px){.tiles{grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr))}}
+
 /* ---------- project page: overview, next move, getting started (2026-12-09) ---------- */
 .card.ov{border-radius:16px;background:radial-gradient(120% 90% at 100% 0%,var(--app-where-wash),transparent 60%),radial-gradient(80% 70% at 0% 100%,rgba(185,232,75,.10),transparent 60%),var(--app-surface)}
-.ovp{font:italic 500 25px/1.25 var(--moment);letter-spacing:-.01em;margin:0;color:var(--app-ink);overflow-wrap:anywhere}
+.ovp{font:600 18px/1.4 var(--ui);letter-spacing:-.02em;margin:0;color:var(--app-ink);overflow-wrap:anywhere}
 .ovl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:0;font-size:13.5px}
 .ovl dt{font:500 10px/1.9 var(--label);letter-spacing:.12em;text-transform:uppercase;color:var(--app-faint)}
 .ovl dd{margin:0;color:var(--app-muted);overflow-wrap:anywhere}
@@ -466,13 +494,20 @@ html[data-mode="light"] .dwchip{border-color:#c1cbdc}
 html[data-mode="light"] .dwchip:hover{border-color:#2f5bb7}
 
 /* (drafts-done-steady 2026-12-11) Drafts window header: one row, title cut short with an ellipsis,
-   buttons in one group pinned right so Done stays put whatever the draft. Phones: buttons get their own row. */
+   buttons in one group pinned right so Done stays put whatever the draft. A narrow window: the title gets
+   its own row and the buttons the next. The test is the window's own width, not the pane's: a text draft's
+   window is 500 wide in any pane, and its label and buttons alone need 539 (drafts-window-all-assets
+   2026-12-28). The title never falls under 160. overflow:clip, not hidden: a browser slides a hidden box
+   sideways to show the focused close button, and it cut off the window's left edge. */
+#dw .pv-win{overflow:clip}
 #dw .pv-top{flex-wrap:nowrap}
-#dw .pv-head{flex:0 1 auto;min-width:0}
+#dw .pv-head{flex:0 1 auto;min-width:160px}
 #dw .pv-kick{max-width:100%}
 #dw .pv-title{overflow:hidden;text-overflow:ellipsis}
 #dw .dwctl{display:flex;align-items:center;gap:8px;flex:none;margin-left:auto}
-@media (max-width:600px){#dw .pv-top{flex-wrap:wrap}#dw .pv-head{flex-basis:100%}#dw .dwctl{width:100%;justify-content:flex-end}}
+@container (max-width:760px){#dw .pv-top{flex-wrap:wrap}#dw .pv-head{flex-basis:100%}
+  #dw .dwctl{flex:1 1 auto;min-width:0;max-width:100%;flex-wrap:wrap;justify-content:flex-end}}
+@container (max-width:620px){#dw .dwlong{display:none}}
 /* Same fix, outer box: size the drafts window to the full window width, so a scrollbar on the page
    behind it (some projects have one, some not) no longer narrows it by 15px and shifts Done. */
 #dw.pv{right:auto;width:100vw}

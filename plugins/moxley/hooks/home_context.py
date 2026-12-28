@@ -89,7 +89,7 @@ from urllib.parse import quote
 
 BUDGET = 4.0        # seconds for a hook run, counted from START
 CMD_BUDGET = 8.0    # seconds for the address command
-MAX_CHARS = 2000
+MAX_CHARS = 2400    # characters of the start note; a longer one goes out without the drafts block
 MAX_STARTS = 3      # servers one run may start: a replace, a port whose bind fails, one more
 START_WAIT = 1.5    # seconds a started server gets to answer in a hook run
 CMD_START_WAIT = 3.0
@@ -282,7 +282,7 @@ def business_info(raw):
         return {"state": "notsetup", "why": "Moxley's setup has not run in the business folder yet"}
     if move_unfinished(p):
         return {"state": "readonly", "why": "moving Moxley's own files into the HQ folder stopped before it finished"}
-    run_state = os.path.join(hq, "live", "state") if layout == "hq" else os.path.join(hq, "state")
+    run_state = data_mod().data_paths(layout, hq)["run_state"]
     return {"state": "ready", "business": real(business), "hq": real(hq), "layout": layout,
             "manifest": os.path.join(hq, "manifest.yaml"), "run_state": run_state}
 
@@ -681,7 +681,16 @@ ONE_PAGE = ("The start-up notes may also give a Moxley for Construction dashboar
             "other page from that note: the Moxley home shows those dashboards inside it. Open only the Moxley home.")
 
 
-def home_text(where, biz, project, addr, construction=False, tab=None):
+def drafts_text():
+    """What the chat does with anything made for the user's yes. The path is this copy's own."""
+    return ("Drafts. Anything made in this chat for the user's yes (an email, a text, a picture, a video, an ad, a page, "
+            "a deck, a PDF) opens in the home's drafts window, with any skill or none. Never show it only in the chat or on "
+            'an address of its own. Register it with `python3 -I -B "%s" add`, then open the `#drafts/` address it prints. '
+            'The steps: the moxley:home skill, "Drafts waiting for your yes".'
+            % os.path.join(home_skill_dir(), "home_drafts.py"))
+
+
+def home_text(where, biz, project, addr, construction=False, tab=None, drafts=True):
     if where == "tab_project":
         head = ('Moxley home. This chat is open on the project "%s" in the business folder "%s". '
                 "The Moxley home opens on its %s tab, the dashboard for this folder." % (project, biz, tab))
@@ -702,7 +711,7 @@ def home_text(where, biz, project, addr, construction=False, tab=None):
     return "\n".join([head, "Its address: " + addr, "Before you answer the first message in this chat, whatever it says:"]
                      + ["%d. %s" % (i + 1, s) for i, s in enumerate(steps)]
                      + ["Do this once per chat. The home reads the business folder each time it loads."]
-                     + ([ONE_PAGE] if construction else []) + [OWN, TAIL])
+                     + ([ONE_PAGE] if construction else []) + [OWN] + ([drafts_text()] if drafts else []) + [TAIL])
 
 
 # ---------------------------------------------------------------- the hook run
@@ -797,7 +806,11 @@ def run(raw, budget):
         addr = page_address(port, fid, project if where in ("project", "job") else None)
     else:
         addr = serve_mod().home_address(port, fid) + fragment
-    text = home_text(where, biz, project, addr, construction=fragment is not None and tab is None, tab=tab)
+    construction = fragment is not None and tab is None
+    text = home_text(where, biz, project, addr, construction=construction, tab=tab)
+    if len(text) > MAX_CHARS:
+        TRACE["out"] += "_no_drafts"
+        text = home_text(where, biz, project, addr, construction=construction, tab=tab, drafts=False)
     if len(text) > MAX_CHARS:
         TRACE["out"] = "too_long"
         return None

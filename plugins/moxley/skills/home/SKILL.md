@@ -68,8 +68,8 @@ computer," then the reason it printed, in plain words. Do not try another way.
 The settings file (`manifest.yaml` in Moxley's HQ folder) may hold a block `home_pages:` with
 one line per add-on link, for example `marketing: <path of one .html file, relative to the
 business folder>`. When that line is there and the file exists, the Marketing link opens that
-page inside the home in place of the samples, and the project whose folder holds the file
-shows "Open dashboard". The file must be one self-contained `.html` file inside the business
+page inside the home in place of the samples, and that tab is the dashboard of the project
+whose folder holds the file. The file must be one self-contained `.html` file inside the business
 folder, at most 1 MB, and not a hidden file. The home shows it locked: the page cannot reach
 the home or the home server, and it loads nothing from the internet. A link in the page can
 still open a website in a new window. Without the line, or when the file fails a check, the
@@ -82,14 +82,34 @@ when the add-on is installed and switched on or has a `home_pages:` page. Until 
 a page of its own on this computer, that tab shows its sample. The same rule applies:
 add or change the line only when the person asks, after showing them the exact line.
 
+## Every project's dashboard
+
+Every project card has an "Open dashboard" button. It opens the first of these the project has:
+
+1. **Its own page.** The project's entry in the settings file may hold one line
+   `dashboard: <path of one .html file, relative to that project's folder>`, for example
+   `dashboard: outputs/sales-home/sales-home.html`. The same limits as a `home_pages:` page apply,
+   and the file must sit inside that project's folder. It opens at the project's own address
+   (`#project/<name>`), never in a new tab at the top. When the file is missing or fails a check,
+   the project opens the default dashboard instead.
+2. **A built-in one.** The Marketing or Training tab, or a construction project's built page.
+3. **The default.** One headline, up to four numbers (priority 1 tasks, open tasks, last update,
+   files made in `outputs/` in the last 7 days), what needs the person, then the project's lists.
+   It reads only the project's `CONTINUITY.md`, its tasks and its folders. A number whose file is
+   missing is left out.
+
+Add or change a `dashboard:` line only when the person asks, after showing them the exact line: it
+is a change to Moxley's settings.
+
 ## Drafts waiting for your yes
 
-Anything a session shows the person for approval (a picture, a video, a draft of a dashboard
-page, an email, a text message) opens in the drafts window in the home, over the page it belongs
+Anything a session shows the person for approval (a picture, a video, an ad, a page, a deck, a PDF,
+an email, a text message), made with any skill or none, opens in the drafts window in the home, over the page it belongs
 to, never in a browser tab of its own. A client's draft, or a draft of a project the manifest ties to a shared folder,
 opens over that folder's marketing page on its Assets tab; a draft of the project holding the
 home's own Marketing page opens over that page's Assets tab; any other draft opens over its
-project's page; an email or text draft opens over its project's page. Clicking outside the window
+project's page; an email or text draft opens over its project's page; a draft from a folder that is on no
+project list opens over the Projects page. Clicking outside the window
 or pressing Esc does nothing. – and ✕ put it away as a chip in the corner of that page only
 ("2 drafts waiting · <project>"); the chip stays, also after a reload, until every draft of that
 page is off the waiting list. There is no list of drafts. The drafts command is `<plugin-root>/skills/home/home_drafts.py`, written `<drafts>` below.
@@ -98,9 +118,17 @@ page is off the waiting list. There is no list of drafts. The drafts command is 
    "<full path>" --title "<what it is, in plain words>"`. Add more `--file` for several pictures
    of one draft. A page draft names one `.html` file and `--draft-of marketing`. A draft for a
    client's shared page adds `--client "<the shared entry's name>"`, so its photos load the way
-   the published page's do. Options for one decision share `--group <short-id>`. Add
+   the published page's do. A page may hold 32 MB. Options for one decision share `--group <short-id>`. Add
    `--session "<this session's title>"` so the window says where to answer. Every file must
-   be inside the business folder.
+   be inside the business folder. The project folder may be any folder in the business folder,
+   such as a client's folder that is on no project list; only the business folder itself and
+   Moxley's own HQ folder are refused.
+   A page that loads its own files, such as a deck with its pictures beside it: serve its folder
+   on this computer first, then add `--url http://127.0.0.1:<port>/<path to the page>` (no `?`, no
+   `#`). The window shows that address while it answers with the page exactly as the file holds it,
+   and the file by itself, with a line that says so, once the server has stopped.
+   A PDF: make one picture of each page and register them as one picture draft, with `--note
+   "Pages of <file name>"`. A PowerPoint file is saved as a PDF first.
    An email or text draft: start its preview first (the send-email or draft-text skill says
    how), then `add "<project folder>" --kind email|text --file "<the draft .md>" --url
    http://127.0.0.1:<the preview's port>/ --title "<what it is>" --session "<this session's

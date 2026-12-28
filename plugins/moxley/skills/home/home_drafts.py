@@ -9,6 +9,8 @@ page it belongs to (drafts-popover 2026-12-09, drafts-modal 2026-12-09):
                               [--file <path> ...] --title "<words>"
                               [--client "<linked entry name>"] [--draft-of <add-on id>]
                               [--group <id>] [--session "<session title>"]
+    python3 home_drafts.py add "<project folder>" --kind page --file <page .html>
+                              --url http://127.0.0.1:<port>/<path> --title "<words>"
     python3 home_drafts.py add "<project folder>" --kind email|text --file <draft .md>
                               --url http://127.0.0.1:<port>/ --title "<words>"
                               [--session "<session title>"]
@@ -28,7 +30,20 @@ A draft is one JSON record per thing shown for approval, in
      "draft_of": "<add-on id>" (page drafts, optional), "made": "<ISO time>",
      "status": "draft"|"approved"|"not-approved"|"not-picked"|"done"|"sent", "note": "<words>" (optional),
      "group": "<group id>" (optional), "session": "<title of the session to answer in>" (optional),
-     "url": "http://127.0.0.1:<port>/" (email and text drafts: the live preview that edits it)}
+     "url": "http://127.0.0.1:<port>/" (email and text drafts: the live preview that edits it)
+            or "http://127.0.0.1:<port>/<path>" (page drafts, optional: where the page is served)}
+
+The project folder may be any folder inside the business folder (drafts-window-all-assets
+2026-12-28). One that is on no project list, such as a client's folder, keeps its records in its
+own outputs/drafts/ all the same. The command adds it to draft-folders.json in the home's run-state
+folder, which is how the home finds it, and its drafts carry its path from the business folder as
+their project: "Clients \u00b7 120 Main St". The file is a list of paths below the business folder,
+each checked again on every read: a real folder, never a link, never the HQ folder, and dropped
+once it is on the project list.
+
+A page draft that loads its own files (a deck with its pictures beside it) names the local address
+that serves it with --url, and the home frames that address while it answers with the very bytes of
+the file. Otherwise the home shows the file itself, locked down.
 
 An email or text draft names one .md draft file and the address of the preview that edits it
 (send-email's preview-server.mjs, draft-text's text-preview-server.mjs). The home shows that
@@ -55,11 +70,13 @@ How a draft leaves the waiting list (drafts-done-button 2026-12-11). Only "draft
 
 Every file a record names must lie inside the business folder: a picture or video by its type
 (home_posts.MEDIA_TYPES), at most MEDIA_LIMIT bytes; a page one .html file of at most
-home_data.PAGE_LIMIT bytes, served under the same locked-down header as every home page. Nothing
+DRAFT_PAGE_LIMIT bytes, served under the same locked-down header as every home page. Nothing
 in a record is trusted: every field is type checked and every path checked again on every
 request, and no full path is ever sent to the page. The server writes one thing here: a waiting
 draft's status, from "draft" to "done", through close(), and nothing else in the record. This
-command writes only inside a project's own outputs/drafts/ folder. No record is ever deleted.
+command writes only inside a project's own outputs/drafts/ folder, and, for a folder on no
+project list, that folder's name in the run-state file home/draft-folders.json. No record is
+ever deleted.
 """
 import datetime
 import importlib.util
@@ -67,6 +84,8 @@ import json
 import os
 import re
 import sys
+import time
+import unicodedata
 sys.path.insert(1, os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, os.pardir, "lib"))
 import safe_files  # noqa: E402  (the plugin's lib folder: saving and deleting while a sync program holds a file)
 
@@ -77,17 +96,26 @@ DRAFT_ID = re.compile(r"\A[a-z0-9][a-z0-9-]{0,79}\Z")
 ADDON_ID = re.compile(r"\A[a-z][a-z0-9-]{0,39}\Z")
 KINDS = ("image", "video", "page", "email", "text")
 LIVE_KINDS = ("email", "text")   # shown through a live preview on this computer
+PAGE_URL = re.compile(r"\Ahttp://127\.0\.0\.1:([0-9]{2,5})/[A-Za-z0-9._~!$&()*+,;=:@%/-]{0,400}\Z")
 PREVIEW_URL = re.compile(r"\Ahttp://127\.0\.0\.1:([0-9]{2,5})/\Z")
 SESSION_MAX = 80
 MD_LIMIT = 1024 * 1024   # bytes: the most an email or text draft .md may hold
 STATUSES = ("draft", "approved", "not-approved", "not-picked", "done", "sent")
 SENT_LINE = re.compile(r"\Astatus[ \t]*:[ \t]*[\"']?sent[\"']?[ \t]*\Z", re.IGNORECASE)
 GROUP_ID = re.compile(r"\A[a-z0-9][a-z0-9-]{0,59}\Z")
-MAX_RECORDS = 400
+MAX_RECORDS = 2000    # records read across every project, the newest names first
+MAX_FOLDERS = 200     # folders off the project list
+FOLDERS_FILE = ("home", "draft-folders.json")   # in the run-state folder
+FOLDERS_BYTES = 256 * 1024
+LOCK_WAIT = 5.0       # seconds an add waits for another add to finish with that file
+LOCK_STALE = 30.0     # seconds after which a lock left by a stopped run is taken over
+LABEL_JOIN = " \u00b7 "
+WORKING = ("outputs", "updates", "emails", "knowledge", "setup", "memory")   # folders inside a project, never one
 MAX_FILES = 40
 TITLE_MAX = 120
 NOTE_MAX = 400
 MEDIA_LIMIT = 200 * 1024 * 1024   # bytes: the most one picture or video may hold
+DRAFT_PAGE_LIMIT = 32 * 1024 * 1024   # bytes: the most a page draft may hold (every other page: home_data.PAGE_LIMIT)
 
 
 def _load(name):
@@ -142,15 +170,191 @@ def project_rows(business, hd, hp):
     return biz_real, out
 
 
-def project_for_folder(business, folder, hd, hp):
-    """(project name, real folder) of the project FOLDER is or lies in, the deepest one, or None."""
-    _biz, rows = project_rows(business, hd, hp)
+# ---------------------------------------------------------------- folders off the project list
+
+def folders_file(business, hd, hp):
+    """(the path of draft-folders.json, the real HQ folder or None in the flat layout) or (None, None)."""
+    layout, _biz, hq, _clash = hd.find_layout(hp._real(business))
+    state = hd.data_paths(layout, hq).get("run_state")
+    return (os.path.join(state, *FOLDERS_FILE), hp._real(hq) if layout == "hq" else None) if state else (None, None)
+
+
+def label_of(biz, folder):
+    """The name an unlisted folder's drafts carry: its path below the business folder."""
+    return LABEL_JOIN.join(os.path.relpath(folder, biz).replace("\\", "/").split("/"))
+
+
+def on_disk(biz, folder):
+    """FOLDER, a real path inside BIZ, spelled the way the disk spells it. A Mac and Windows open
+    jobs/oak and Jobs/Oak as one folder, and its drafts must not land under two names."""
+    cur = biz
+    rel = os.path.relpath(folder, biz)
+    for part in [] if rel == "." else rel.split(os.sep):
+        try:
+            names = os.listdir(cur)
+        except OSError:
+            names = [part]
+        if part not in names:
+            want = unicodedata.normalize("NFC", part).casefold()
+            for n in names:
+                try:
+                    if unicodedata.normalize("NFC", n).casefold() == want and os.path.samefile(os.path.join(cur, n), os.path.join(cur, part)):
+                        part = n
+                        break
+                except OSError:
+                    continue
+        cur = os.path.join(cur, part)
+    return cur
+
+
+def folders_list(path):
+    """The paths draft-folders.json lists, as written: [] with no file, None when it does not read as a list."""
+    try:
+        if not os.path.lexists(path):
+            return []
+        if os.path.islink(path) or os.path.getsize(path) > FOLDERS_BYTES:
+            return None
+        with open(path, encoding="utf-8") as fh:
+            doc = json.load(fh)
+    except (OSError, ValueError):
+        return None
+    rows = doc.get("folders") if isinstance(doc, dict) else None
+    return [r for r in rows if isinstance(r, str) and r][:MAX_FOLDERS] if isinstance(rows, list) else None
+
+
+def read_folders(path):
+    """folders_list, with [] for a file that does not read."""
+    return folders_list(path) or []
+
+
+def unlisted_rows(business, rows, hd, hp):
+    """[(label, real folder)] of draft-folders.json, each checked again: every level a real folder,
+    not a link, not hidden; not the HQ folder or inside it; not a listed project or inside one;
+    and no label a project or an earlier folder already has. ROWS are the listed projects."""
+    path, hq = folders_file(business, hd, hp)
+    if not path:
+        return []
+    biz = hp._real(business)
+    out, labels, listed = [], set(n for n, _p in rows), None
+    for rel in read_folders(path):
+        folder = hp.plain_dir(biz, rel.split("/"))
+        if not folder:
+            continue
+        if listed is None:
+            listed = [on_disk(biz, p) for _n, p in rows]
+        folder = on_disk(biz, folder)
+        if (hq and hp._inside(hq, folder)) or any(hp._inside(p, folder) for p in listed):
+            continue
+        label = label_of(biz, folder)
+        if label in labels:
+            continue
+        labels.add(label)
+        out.append((label, folder))
+    return out
+
+
+def all_rows(business, hd, hp):
+    """(business real path, [(name, real folder, listed)]): the listed projects, then the others."""
+    biz, rows = project_rows(business, hd, hp)
+    return biz, [(n, p, True) for n, p in rows] + [(n, p, False) for n, p in unlisted_rows(biz, rows, hd, hp)]
+
+
+def place_for_folder(business, folder, hd, hp):
+    """(name, real folder, listed) a draft of FOLDER belongs to: the deepest listed project it lies
+    in, or FOLDER itself, cut above its first working folder (Jobs/Oak/outputs/images is
+    Jobs/Oak). Raises SystemExit with plain words for a folder that may hold no drafts."""
+    biz, rows = project_rows(business, hd, hp)
     f = hp._real(folder)
-    best = None
-    for name, path in rows:
-        if hp._inside(path, f) and (best is None or len(path) > len(best[1])):
-            best = (name, path)
-    return best
+    if hp._inside(biz, f):
+        f = on_disk(biz, f)
+        best = max(((len(p), n, p) for n, p in rows if hp._inside(on_disk(biz, p), f)), default=None)
+        if best:
+            return best[1], best[2], True
+        parts = os.path.relpath(f, biz).split(os.sep)
+        cut = next((i for i, p in enumerate(parts) if p.lower() in WORKING), len(parts))
+        if cut < len(parts) and hp.plain_dir(biz, parts):
+            f = os.path.join(biz, *parts[:cut])
+    why = None
+    _path, hq = folders_file(business, hd, hp)
+    if hp.same(f, biz):
+        why = "it is the business folder itself. Name the project's or the client's folder"
+    elif not hp._inside(biz, f):
+        why = "it is outside the business folder"
+    elif hq and hp._inside(hq, f):
+        why = "it is Moxley's own HQ folder"
+    elif not hp.plain_dir(biz, os.path.relpath(f, biz).replace("\\", "/").split("/")):
+        why = "it is not a folder there, or a hidden one"
+    if why:
+        raise SystemExit("Moxley drafts: %s is not inside a project: %s." % (folder, why))
+    label = label_of(biz, f)
+    if label in [n for n, _p in rows]:
+        raise SystemExit("Moxley drafts: %s is not inside a project: a project on the project list is already "
+                         "called %s." % (folder, label))
+    if any(n == label and p != f for n, p in unlisted_rows(biz, rows, hd, hp)):
+        raise SystemExit("Moxley drafts: %s is not inside a project: another folder's drafts already carry the "
+                         "name %s." % (folder, label))
+    return label, f, False
+
+
+def take_lock(path):
+    """The lock file for PATH, made by this run alone, or None after LOCK_WAIT seconds."""
+    lock, end = path + ".lock", time.time() + LOCK_WAIT
+    while True:
+        try:
+            os.close(os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
+            return lock
+        except FileExistsError:
+            try:
+                if time.time() - os.stat(lock).st_mtime > LOCK_STALE:
+                    safe_files.remove_quietly(lock)
+                    continue
+            except OSError:
+                pass
+        except PermissionError:   # Windows: the lock is on its way out
+            pass
+        if time.time() >= end:
+            return None
+        time.sleep(0.05)
+
+
+def keep_folder(business, folder, hd, hp):
+    """Put FOLDER on draft-folders.json, under a lock. An entry that became a listed project, or
+    was never a safe path, is dropped. One that is missing for now (a folder still syncing) stays."""
+    biz, rows = project_rows(business, hd, hp)
+    path, _hq = folders_file(business, hd, hp)
+    if folder in [p for _n, p in unlisted_rows(biz, rows, hd, hp)]:
+        return
+    state = os.path.dirname(path)
+    try:
+        os.makedirs(state, exist_ok=True)
+        if not os.access(state, os.W_OK):
+            raise PermissionError(state)
+    except OSError:
+        raise SystemExit("Moxley drafts: the folder %s cannot be written to, so no draft was registered." % state)
+    lock = take_lock(path)
+    if not lock:
+        raise SystemExit("Moxley drafts: another draft is being registered. Run the same command again.")
+    try:
+        old = folders_list(path)
+        if old is None:
+            raise SystemExit("Moxley drafts: %s does not read as Moxley's list of folders. Nothing was changed." % path)
+        good = [os.path.relpath(p, biz).replace("\\", "/") for _n, p in unlisted_rows(biz, rows, hd, hp)]
+        gone = [r for r in dict.fromkeys(old) if r not in good and all(hp.part_ok(p) for p in r.split("/"))
+                and not os.path.lexists(os.path.join(biz, *r.split("/")))]
+        new = os.path.relpath(folder, biz).replace("\\", "/")
+        if new not in good:
+            if len(good) >= MAX_FOLDERS:
+                raise SystemExit("Moxley drafts: %d folders off the project list hold drafts, which is the most "
+                                 "it keeps. Put this folder on the project list first." % MAX_FOLDERS)
+            good.append(new)
+        keep = good + gone[:MAX_FOLDERS - len(good)]
+        tmp = path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as fh:
+            json.dump({"folders": keep}, fh, indent=2, ensure_ascii=False)
+            fh.write("\n")
+        safe_files.replace_file(tmp, path)
+    finally:
+        safe_files.remove_quietly(lock)
 
 
 # ---------------------------------------------------------------- records
@@ -170,7 +374,8 @@ def clean(doc, stem):
         return None
     if kind in ("page",) + LIVE_KINDS and len(files) != 1:
         return None
-    url = doc.get("url") if isinstance(doc.get("url"), str) and preview_port(doc["url"]) else None
+    port_of = page_port if kind == "page" else preview_port
+    url = doc.get("url") if isinstance(doc.get("url"), str) and port_of(doc["url"]) else None
     if kind in LIVE_KINDS and not url:
         return None
     title = _text(doc.get("title"), TITLE_MAX) or did
@@ -181,16 +386,22 @@ def clean(doc, stem):
     group = doc.get("group") if isinstance(doc.get("group"), str) and GROUP_ID.match(doc["group"]) else None
     return {"group": group, "id": did, "kind": kind, "files": list(files), "title": title, "status": status,
             "client": client, "draft_of": draft_of, "made": made, "note": _text(doc.get("note"), NOTE_MAX),
-            "session": _text(doc.get("session"), SESSION_MAX) or None, "url": url if kind in LIVE_KINDS else None}
+            "session": _text(doc.get("session"), SESSION_MAX) or None, "url": url if kind in ("page",) + LIVE_KINDS else None}
 
 
-def preview_port(url):
+def preview_port(url, pattern=PREVIEW_URL):
     """The port of a live preview address http://127.0.0.1:<port>/, or None."""
-    m = PREVIEW_URL.match(url or "")
+    m = pattern.match(url or "")
     if not m:
         return None
     port = int(m.group(1))
     return port if 1024 <= port <= 65535 else None
+
+
+def page_port(url):
+    """The port of a page draft's own address http://127.0.0.1:<port>/<path>, or None: no query,
+    no #, on this computer only."""
+    return preview_port(url, PAGE_URL)
 
 
 def file_check(rec, n, biz, hd, hp):
@@ -199,7 +410,7 @@ def file_check(rec, n, biz, hd, hp):
         return None
     path = rec["files"][n]
     if rec["kind"] == "page":
-        found = hp.checked_file(path, biz, (".html", ".htm"), hd.PAGE_LIMIT)
+        found = hp.checked_file(path, biz, (".html", ".htm"), DRAFT_PAGE_LIMIT)
         return (found[0], found[1], "text/html") if found else None
     if rec["kind"] in LIVE_KINDS:
         found = hp.checked_file(path, biz, (".md",), MD_LIMIT)
@@ -232,41 +443,41 @@ def md_sent(rec, biz, hd, hp):
 
 
 def records(business, hd=None, hp=None):
-    """(business real path, [record]) for every usable draft of the business folder's projects,
-    newest first. Each record carries "project" (its name) and "folder" (its real folder)."""
+    """(business real path, [record]) for every usable draft of the business folder's projects and
+    of the folders on draft-folders.json, newest first. Each record carries "project" (its name),
+    "folder" (its real folder) and "listed" (False for a folder off the project list)."""
     if hd is None or hp is None:
         hd, hp = mods()
-    biz, rows = project_rows(business, hd, hp)
-    out, files = [], 0
-    for pname, project in rows:
+    biz, rows = all_rows(business, hd, hp)
+    out, found_names = [], []
+    for pname, project, listed in rows:
         folder = hp.plain_dir(project, DRAFTS_DIR)
         if not folder:
             continue
         try:
-            names = sorted(os.listdir(folder))
+            names = os.listdir(folder)
         except OSError:
             continue
-        for n in names:
-            if not n.endswith(".json") or not hp.part_ok(n):
-                continue
-            files += 1
-            if files > MAX_RECORDS:
-                break
-            found = hp.checked_file(os.path.join(folder, n), project, (".json",), hp.RECORD_BYTES)
-            data = hp.read_checked(found[0], found[1], hp.RECORD_BYTES) if found else None
-            if data is None:
-                continue
-            try:
-                rec = clean(json.loads(data.decode("utf-8")), n[:-5])
-            except Exception:  # a record that does not read as one is skipped, never a failure
-                continue
-            if rec is None:
-                continue
-            rec["project"] = pname
-            rec["folder"] = project
-            if rec["status"] == "draft" and md_sent(rec, biz, hd, hp):
-                rec["status"] = "sent"   # sent outside the skills: closed, nothing written
-            out.append(rec)
+        found_names += [(n, pname, project, listed, folder) for n in names if n.endswith(".json") and hp.part_ok(n)]
+    # a record's name opens with its date, so the old finished drafts fall off the end, never a new one
+    found_names.sort(key=lambda r: r[0], reverse=True)
+    for n, pname, project, listed, folder in found_names[:MAX_RECORDS]:
+        found = hp.checked_file(os.path.join(folder, n), project, (".json",), hp.RECORD_BYTES)
+        data = hp.read_checked(found[0], found[1], hp.RECORD_BYTES) if found else None
+        if data is None:
+            continue
+        try:
+            rec = clean(json.loads(data.decode("utf-8")), n[:-5])
+        except Exception:  # a record that does not read as one is skipped, never a failure
+            continue
+        if rec is None:
+            continue
+        rec["project"] = pname
+        rec["folder"] = project
+        rec["listed"] = listed
+        if rec["status"] == "draft" and md_sent(rec, biz, hd, hp):
+            rec["status"] = "sent"   # sent outside the skills: closed, nothing written
+        out.append(rec)
     out.sort(key=lambda r: (r["made"], r["project"], r["id"]), reverse=True)
     return biz, out
 
@@ -324,7 +535,8 @@ def public(rec, biz, fid, quote, hd=None, hp=None):
             "status": rec["status"], "client": rec["client"], "draft_of": rec["draft_of"], "group": rec["group"],
             "made": rec["made"], "note": rec["note"], "files": items,
             "session": rec.get("session"), "preview": rec.get("url"),
-            "alive": (base + "/alive") if rec["kind"] in LIVE_KINDS else None}
+            "alive": (base + "/alive") if rec["kind"] in LIVE_KINDS or rec.get("url") else None,
+            "listed": rec.get("listed", True)}
 
 
 # ---------------------------------------------------------------- the command
@@ -374,10 +586,7 @@ def cmd_add(folder, opts, now=None):
     biz = business_of(folder, hd)
     if not biz:
         raise SystemExit("Moxley drafts: no business folder found for %s." % folder)
-    proj = project_for_folder(biz, folder, hd, hp)
-    if not proj:
-        raise SystemExit("Moxley drafts: %s is not inside a project on the project list." % folder)
-    pname, pfolder = proj
+    pname, pfolder, listed = place_for_folder(biz, folder, hd, hp)
     kind = opts.get("kind")
     if kind not in KINDS:
         raise SystemExit("Moxley drafts: --kind must be image, video, page, email or text.")
@@ -395,8 +604,11 @@ def cmd_add(folder, opts, now=None):
         if not preview_port(opts.get("url")):
             raise SystemExit("Moxley drafts: an %s draft needs --url, the preview's address, such as "
                              "http://127.0.0.1:5604/." % kind)
-    elif opts.get("url"):
-        raise SystemExit("Moxley drafts: --url is only for email and text drafts.")
+    elif opts.get("url") and kind != "page":
+        raise SystemExit("Moxley drafts: --url is only for page, email and text drafts.")
+    elif opts.get("url") and not page_port(opts["url"]):
+        raise SystemExit("Moxley drafts: a page draft's --url is the local address that serves it, such as "
+                         "http://127.0.0.1:5720/index.html, with no ? and no # in it.")
     rec = {"id": "x", "kind": kind, "files": files}
     for n in range(len(files)):
         if not file_check(rec, n, hp._real(biz), hd, hp):
@@ -405,6 +617,8 @@ def cmd_add(folder, opts, now=None):
                                  "image": "picture (.jpg, .jpeg, .png or .webp)",
                                  "video": "video (.mp4, .m4v, .mov or .webm)",
                                  "page": ".html", "email": ".md draft", "text": ".md draft"}[kind]))
+    if not listed:
+        keep_folder(biz, pfolder, hd, hp)
     out_dir = os.path.join(pfolder, *DRAFTS_DIR)
     os.makedirs(out_dir, exist_ok=True)
     when = now or datetime.datetime.now().astimezone()
@@ -425,7 +639,7 @@ def cmd_add(folder, opts, now=None):
         doc["note"] = _text(opts["note"], NOTE_MAX)
     if opts.get("session"):
         doc["session"] = _text(opts["session"], SESSION_MAX)
-    if kind in LIVE_KINDS:
+    if opts.get("url"):
         doc["url"] = opts["url"]
     if opts.get("group"):
         if not GROUP_ID.match(opts["group"]):
@@ -443,9 +657,9 @@ def cmd_status(folder, did, status):
     if not DRAFT_ID.match(did or ""):
         raise SystemExit("Moxley drafts: %r is not a draft id." % did)
     biz = business_of(folder, hd)
-    proj = project_for_folder(biz, folder, hd, hp) if biz else None
-    if not proj:
-        raise SystemExit("Moxley drafts: %s is not inside a project on the project list." % folder)
+    if not biz:
+        raise SystemExit("Moxley drafts: no business folder found for %s." % folder)
+    proj = place_for_folder(biz, folder, hd, hp)
     path = os.path.join(proj[1], *DRAFTS_DIR, did + ".json")
     try:
         with open(path, encoding="utf-8") as fh:
