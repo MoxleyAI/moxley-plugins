@@ -240,10 +240,12 @@ def clean_record(doc, stem):
         return None
     when = doc.get("when") if isinstance(doc.get("when"), str) else ""
     added = doc.get("added") if isinstance(doc.get("added"), str) else ""
+    account = "".join(c for c in doc["account"] if ord(c) >= 32 and ord(c) != 127).strip()[:60] if isinstance(doc.get("account"), str) else ""
     return {"id": pid, "plat": plat, "surf": surf, "card": card, "media": list(media),
             "text": {"kind": text["kind"], "file": text["file"], "item": text.get("item"),
                      "channel": text.get("channel")},
-            "when": when[:WHEN_MAX], "added": added[:40], "first_comment": doc.get("first_comment") is True}
+            "when": when[:WHEN_MAX], "added": added[:40], "first_comment": doc.get("first_comment") is True,
+            "account": account}
 
 
 def records(business, hd):
@@ -279,6 +281,32 @@ def records(business, hd):
             rec["project"] = project
             out.append(rec)
     return biz, out
+
+
+def record_at(path, biz):
+    """The record in the file at PATH, an absolute path a post draft names, or None: a .json file
+    in some project's own outputs/post-previewer/posts/ folder inside the business folder BIZ (a
+    real path), every level a plain folder. It carries "project", as records() gives it."""
+    found = checked_file(path, biz, (".json",), RECORD_BYTES)
+    if not found:
+        return None
+    folder = os.path.dirname(found[0])
+    project = folder
+    for _part in RECORDS_DIR:
+        project = os.path.dirname(project)
+    if project == biz or not _inside(biz, project) or plain_dir(project, RECORDS_DIR) is None \
+            or not same(plain_dir(project, RECORDS_DIR), folder):
+        return None
+    data = read_checked(found[0], found[1], RECORD_BYTES)
+    if data is None:
+        return None
+    try:
+        rec = clean_record(json.loads(data.decode("utf-8")), os.path.basename(found[0])[:-5])
+    except Exception:  # a record that does not read as one is no record
+        return None
+    if rec is not None:
+        rec["project"] = project
+    return rec
 
 
 def for_card(recs, card):
@@ -477,7 +505,7 @@ def card_posts(business, hd, card, fid):
         if not r["media"]:
             problems.append("no picture or video")
         posts.append({
-            "id": r["id"], "plat": r["plat"], "surf": r["surf"], "when": r["when"],
+            "id": r["id"], "plat": r["plat"], "surf": r["surf"], "when": r["when"], "account": r["account"],
             "text": w["text"], "firstComment": w["firstComment"],
             "problem": "; ".join(problems) or None,
             "media": [{"n": n, "url": "/h/%s/post/%s/media/%s/%d" % (fid, card, r["id"], n),

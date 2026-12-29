@@ -136,7 +136,7 @@ page is off the waiting list. There is no list of drafts. The drafts command is 
 
 1. Register it: `python3 -I -B "<drafts>" add "<project folder>" --kind image|video|page --file
    "<full path>" --title "<what it is, in plain words>"`. Add more `--file` for several pictures
-   of one draft. A page draft names one `.html` file and `--draft-of marketing`. A draft for a
+   of one draft; number buttons above the picture switch between them. A page draft names one `.html` file and `--draft-of marketing`. A draft for a
    client's shared page adds `--client "<the shared entry's name>"`, so its photos load the way
    the published page's do. A page may hold 32 MB. Options for one decision share `--group <short-id>`. Add
    `--session "<this session's title>"` so the window says where to answer. Every file must
@@ -149,6 +149,8 @@ page is off the waiting list. There is no list of drafts. The drafts command is 
    and the file by itself, with a line that says so, once the server has stopped.
    A PDF: make one picture of each page and register them as one picture draft, with `--note
    "Pages of <file name>"`. A PowerPoint file is saved as a PDF first.
+   A social post for Instagram, Facebook or LinkedIn: use kind `post`, "Show a social post" below,
+   never one picture with the slides and the words pasted together.
    An email or text draft: start its preview first (the send-email or draft-text skill says
    how), then `add "<project folder>" --kind email|text --file "<the draft .md>" --url
    http://127.0.0.1:<the preview's port>/ --title "<what it is>" --session "<this session's
@@ -165,6 +167,31 @@ page is off the waiting list. There is no list of drafts. The drafts command is 
 5. When a draft's work is finished, close it: `status "<project folder>" <draft id> done`, or
    `sent` once an email or text went out (send-email and draft-text do this after a live send).
 
+### Show a social post
+
+A `post` draft shows each post the way Instagram, Facebook or LinkedIn shows it: slides that move and
+play, a Reel with its buttons on top, the words with a line where the platform hides the rest, safe
+zones, and a phone drawn at its real size. It works without any add-on.
+
+1. Get one post file per platform. With the marketing add-on they are there already: one `.json` per
+   post in the project's `outputs/post-previewer/posts/`. Without it, make one per platform:
+   `python3 -I -B "<drafts>" post "<project folder>" --plat instagram|facebook|linkedin --file "<picture
+   or video>" --words "<.txt file with the words>" --title "<what the post is>"`. Repeat `--file` for
+   the slides, in order. Add `--when "<YYYY-MM-DD HH:MM>"` and `--account "<name on the account>"` when
+   known. It prints the post file's path. It writes a new file and never changes one that is there.
+2. Register them as one draft: `add "<project folder>" --kind post --file "<post file>" --file "<the
+   next post file>" --title "<what it is>" --session "<this session's title>"`. The versions of one post
+   become buttons for its platforms, and one draft can hold a week of posts.
+3. Open it as in step 2 above. Nothing is copied: change a picture or the words file, and the window
+   shows the change the next time it opens. The words are read only here; with the marketing add-on the
+   person edits them in the calendar.
+
+"Open the calendar" takes the person to that post on the content calendar. It is greyed out, with a line
+that says why, without the marketing add-on. "Phone size" works from the size the screen reports; when a
+screen reports none, or the person doubts it, the window asks them to hold a bank card to the screen once.
+Read the line under a safe zone before you quote it: it says whether the number is the platform's own,
+measured, or an estimate.
+
 How a draft leaves the waiting list. Only a draft whose status is "draft" waits:
 
 - **Approved** or **Not approved:** the session records the person's answer (step 4).
@@ -177,7 +204,8 @@ How a draft leaves the waiting list. Only a draft whose status is "draft" waits:
 
 No draft record is ever deleted.
 
-The command writes only in the project's own `outputs/drafts/` folder. The home writes there
+The command writes only in the project's own `outputs/drafts/` folder, and `post` one new file in its
+`outputs/post-previewer/posts/`. The home writes there
 only when the person presses Done, and then only that draft's status. The drafts window sends
 nothing: an email or text preview inside it saves the
 person's edits to the draft file, as it does in its own tab. Before any send, read the draft file
@@ -199,7 +227,7 @@ commands are the only ones that write it.
 ## Boundaries
 
 - This skill opens the home, or turns it off or on, and its drafts command writes draft records
-  in a project's `outputs/drafts/`. It never creates, edits or deletes anything else, in the
+  in a project's `outputs/drafts/` and post files in `outputs/post-previewer/posts/`. It never creates, edits or deletes anything else, in the
   business folder or anywhere.
 - A dashboard that lives in the home opens inside the home, on its own tab, never on its own
   address, so the person keeps the menu to get back. The marketing dashboard (a `home_pages:`

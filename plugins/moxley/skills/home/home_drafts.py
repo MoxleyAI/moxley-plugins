@@ -11,6 +11,12 @@ page it belongs to (drafts-popover 2026-12-09, drafts-modal 2026-12-09):
                               [--group <id>] [--session "<session title>"]
     python3 home_drafts.py add "<project folder>" --kind page --file <page .html>
                               --url http://127.0.0.1:<port>/<path> --title "<words>"
+    python3 home_drafts.py add "<project folder>" --kind post --file <post record .json>
+                              [--file <post record .json> ...] --title "<words>"
+                              [--session "<session title>"]
+    python3 home_drafts.py post "<project folder>" --plat instagram|facebook|linkedin
+                              --file <picture or video> [--file <path> ...] --words <.txt file>
+                              --title "<words>" [--when "<YYYY-MM-DD HH:MM>"] [--account "<name>"]
     python3 home_drafts.py add "<project folder>" --kind email|text --file <draft .md>
                               --url http://127.0.0.1:<port>/ --title "<words>"
                               [--session "<session title>"]
@@ -25,7 +31,7 @@ A draft is one JSON record per thing shown for approval, in
 <project folder>/outputs/drafts/<draft id>.json:
 
     {"id": "<draft id, the file's own name>", "title": "<words>",
-     "kind": "image"|"video"|"page"|"email"|"text",
+     "kind": "image"|"video"|"page"|"email"|"text"|"post",
      "files": ["<full path>", ...], "client": "<linked entry name>" (optional),
      "draft_of": "<add-on id>" (page drafts, optional), "made": "<ISO time>",
      "status": "draft"|"approved"|"not-approved"|"not-picked"|"done"|"sent", "note": "<words>" (optional),
@@ -49,6 +55,14 @@ An email or text draft names one .md draft file and the address of the preview t
 (send-email's preview-server.mjs, draft-text's text-preview-server.mjs). The home shows that
 preview in its drafts window; when the preview has stopped, the home shows the .md read-only
 (drafts-modal 2026-12-09).
+
+A post draft (ENG198, 2026-12-29) names post records, the .json files in a project's
+outputs/post-previewer/posts/ (home_posts.py says what one holds): one record per platform. The
+records of one post, whose names differ only in the platform, become one post with a button per
+platform, so one draft can hold a week of posts. Nothing is copied: the pictures, the videos and
+the words are read from where the record says, on every look. The marketing add-on's previewer
+writes the records; `post` writes one without that add-on. It makes a new file only, and never
+changes one that is there.
 
 Options for one decision share a group (`add --group <id>`). When one of them is approved with
 `status ... approved`, every other draft of that group in the same project that is still a draft
@@ -94,7 +108,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 DRAFTS_DIR = ("outputs", "drafts")
 DRAFT_ID = re.compile(r"\A[a-z0-9][a-z0-9-]{0,79}\Z")
 ADDON_ID = re.compile(r"\A[a-z][a-z0-9-]{0,39}\Z")
-KINDS = ("image", "video", "page", "email", "text")
+KINDS = ("image", "video", "page", "email", "text", "post")
 LIVE_KINDS = ("email", "text")   # shown through a live preview on this computer
 PAGE_URL = re.compile(r"\Ahttp://127\.0\.0\.1:([0-9]{2,5})/[A-Za-z0-9._~!$&()*+,;=:@%/-]{0,400}\Z")
 PREVIEW_URL = re.compile(r"\Ahttp://127\.0\.0\.1:([0-9]{2,5})/\Z")
@@ -102,6 +116,9 @@ SESSION_MAX = 80
 MD_LIMIT = 1024 * 1024   # bytes: the most an email or text draft .md may hold
 STATUSES = ("draft", "approved", "not-approved", "not-picked", "done", "sent")
 SENT_LINE = re.compile(r"\Astatus[ \t]*:[ \t]*[\"']?sent[\"']?[ \t]*\Z", re.IGNORECASE)
+# <post>-<platform>, then the way it shows, then a number when the name was taken
+POST_NAME = re.compile(r"\A(.+?)-(?:instagram|facebook|linkedin)(?:-(?:reel|feed45|feed11|single|square|doc))?(?:-[0-9]{1,2})?\Z")
+DAY = re.compile(r"\A([0-9]{4})-([0-9]{2})-([0-9]{2})(?!\d)")
 GROUP_ID = re.compile(r"\A[a-z0-9][a-z0-9-]{0,59}\Z")
 MAX_RECORDS = 2000    # records read across every project, the newest names first
 MAX_FOLDERS = 200     # folders off the project list
@@ -415,11 +432,79 @@ def file_check(rec, n, biz, hd, hp):
     if rec["kind"] in LIVE_KINDS:
         found = hp.checked_file(path, biz, (".md",), MD_LIMIT)
         return (found[0], found[1], "text/markdown") if found else None
+    if rec["kind"] == "post":
+        if hp.record_at(path, biz) is None:
+            return None
+        found = hp.checked_file(path, biz, (".json",), hp.RECORD_BYTES)
+        return (found[0], found[1], "application/json") if found else None
     exts = hp.IMAGE_TYPES if rec["kind"] == "image" else hp.VIDEO_TYPES
     found = hp.checked_file(path, biz, tuple(exts), MEDIA_LIMIT)
     if not found:
         return None
     return found[0], found[1], hp.MEDIA_TYPES[os.path.splitext(found[0])[1].lower()]
+
+
+def day_label(when, stem):
+    """("Fri 1/1", the date) of a post, from its time or its name, or ("", "")."""
+    for text in (when, stem):
+        m = DAY.match(text or "")
+        if m:
+            try:
+                d = datetime.date(int(m.group(1)), int(m.group(2)), int(m.group(3)))
+            except ValueError:
+                continue
+            return "%s %d/%d" % (("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")[d.weekday()], d.month, d.day), m.group(0)
+    return "", ""
+
+
+def draft_posts(rec, biz, fid, quote, hp):
+    """[{"label", "versions": [...]}]: what the drafts window shows of a post draft, in the order
+    its records were named. A version holds what card_posts gives for a card, media addresses of
+    this draft instead. A record that is gone or does not read is a version with only a problem."""
+    base = "/h/%s/draft/%s/%s/media" % (fid, quote(rec["project"], safe=""), quote(rec["id"], safe=""))
+    posts, by_stem = [], {}
+    for f, path in enumerate(rec["files"]):
+        name = os.path.basename(path)[:-5] if path.lower().endswith(".json") else os.path.basename(path)
+        m = POST_NAME.match(name)
+        stem = m.group(1) if m else name
+        r = hp.record_at(path, biz)
+        if r is None:
+            v = {"id": name[:160], "plat": None, "problem": "The post's file is gone or does not read: " + os.path.basename(path)[:160]}
+        else:
+            w = hp.read_words(r, biz)
+            ok, bad = hp.media_list(r, biz)
+            problems = ([w["problem"]] if w["problem"] else []) + ["picture or video not found: " + b for b in bad]
+            v = {"id": r["id"], "plat": r["plat"], "surf": r["surf"], "when": r["when"], "account": r["account"],
+                 "card": r["card"], "text": w["text"], "firstComment": w["firstComment"], "problem": "; ".join(problems) or None,
+                 "media": [{"url": "%s/%d/%d" % (base, f, n), "video": ctype.startswith("video/"), "name": os.path.basename(p)}
+                           for n, p, _st, ctype in ok]}
+        at = by_stem.get(stem)
+        if at is None or v["plat"] in [x["plat"] for x in posts[at]["versions"]]:
+            at = by_stem[stem] = len(posts)
+            label, day = day_label(r["when"] if r else "", stem)
+            posts.append({"label": label, "day": day, "stem": stem, "versions": []})
+        posts[at]["versions"].append(v)
+    days = [p["label"] for p in posts]
+    for i, p in enumerate(posts):
+        if not p["label"]:
+            p["label"] = "Post %d" % (i + 1)
+        elif days.count(p["label"]) > 1:   # two posts on one day
+            p["label"] += " \u00b7 %d" % (days[:i].count(days[i]) + 1)
+        order = {plat: n for n, plat in enumerate(hp.PLAT_ORDER)}
+        p["versions"].sort(key=lambda v: order.get(v["plat"], 9))
+        del p["day"], p["stem"]
+    return posts
+
+
+def post_media(rec, f, n, biz, hp):
+    """(real path, lstat, type) of picture or video N of record F of a post draft, or None."""
+    if rec["kind"] != "post" or not 0 <= f < len(rec["files"]):
+        return None
+    r = hp.record_at(rec["files"][f], biz)
+    if r is None or not 0 <= n < len(r["media"]):
+        return None
+    found = hp.checked_file(r["media"][n], biz, tuple(hp.MEDIA_TYPES))
+    return (found[0], found[1], hp.MEDIA_TYPES[os.path.splitext(found[0])[1].lower()]) if found else None
 
 
 def md_sent(rec, biz, hd, hp):
@@ -525,7 +610,10 @@ def public(rec, biz, fid, quote, hd=None, hp=None):
         hd, hp = mods()
     base = "/h/%s/draft/%s/%s" % (fid, quote(rec["project"], safe=""), quote(rec["id"], safe=""))
     items = []
-    for n in range(len(rec["files"])):
+    if rec["kind"] == "post":   # one address for the whole draft: what is missing is said inside it
+        items = [{"n": 0, "name": "%d post file%s" % (len(rec["files"]), "" if len(rec["files"]) == 1 else "s"),
+                  "ok": True, "type": "application/json", "url": base + "/posts.json"}]
+    for n in range(len(rec["files"]) if rec["kind"] != "post" else 0):
         ok = file_check(rec, n, biz, hd, hp)
         items.append({"n": n, "name": os.path.basename(rec["files"][n])[:120], "ok": bool(ok),
                       "type": ok[2] if ok else None,
@@ -589,7 +677,7 @@ def cmd_add(folder, opts, now=None):
     pname, pfolder, listed = place_for_folder(biz, folder, hd, hp)
     kind = opts.get("kind")
     if kind not in KINDS:
-        raise SystemExit("Moxley drafts: --kind must be image, video, page, email or text.")
+        raise SystemExit("Moxley drafts: --kind must be image, video, page, email, text or post.")
     title = _text(opts.get("title"), TITLE_MAX)
     if not title:
         raise SystemExit("Moxley drafts: --title is needed.")
@@ -609,14 +697,28 @@ def cmd_add(folder, opts, now=None):
     elif opts.get("url") and not page_port(opts["url"]):
         raise SystemExit("Moxley drafts: a page draft's --url is the local address that serves it, such as "
                          "http://127.0.0.1:5720/index.html, with no ? and no # in it.")
+    if len(files) > MAX_FILES:
+        raise SystemExit("Moxley drafts: one draft names at most %d files." % MAX_FILES)
     rec = {"id": "x", "kind": kind, "files": files}
+    if kind == "post":
+        for path in files:
+            post = hp.record_at(path, hp._real(biz))
+            if post is None:
+                raise SystemExit("Moxley drafts: %s is not a post record: name a .json file in a project's "
+                                 "outputs/post-previewer/posts/ folder." % path)
+            if not hp.media_list(post, hp._real(biz))[0]:
+                raise SystemExit("Moxley drafts: the post %s has no picture or video that can be shown. Each must lie "
+                                 "inside the business folder, not hidden and not a link." % post["id"])
+            if not hp.words_file(post, hp._real(biz)):
+                raise SystemExit("Moxley drafts: the words file of the post %s is not there: %s." % (post["id"], post["text"]["file"]))
     for n in range(len(files)):
         if not file_check(rec, n, hp._real(biz), hd, hp):
             raise SystemExit("Moxley drafts: %s cannot be shown: it must be a %s file inside the business "
                              "folder, not hidden, not a link, and not too large." % (files[n], {
                                  "image": "picture (.jpg, .jpeg, .png or .webp)",
                                  "video": "video (.mp4, .m4v, .mov or .webm)",
-                                 "page": ".html", "email": ".md draft", "text": ".md draft"}[kind]))
+                                 "page": ".html", "email": ".md draft", "text": ".md draft",
+                                 "post": "post record"}[kind]))
     if not listed:
         keep_folder(biz, pfolder, hd, hp)
     out_dir = os.path.join(pfolder, *DRAFTS_DIR)
@@ -648,6 +750,56 @@ def cmd_add(folder, opts, now=None):
     path = os.path.join(out_dir, did + ".json")
     write_record(path, doc)
     return pname, did, path
+
+
+def cmd_post(folder, opts, now=None):
+    """Write one post record (home_posts.clean_record's shape) for a project, as the marketing
+    add-on's previewer would. A new file only. Returns (the project's name, its path)."""
+    hd, hp = mods()
+    biz = business_of(folder, hd)
+    if not biz:
+        raise SystemExit("Moxley drafts: no business folder found for %s." % folder)
+    pname, pfolder, _listed = place_for_folder(biz, folder, hd, hp)
+    real, plat = hp._real(biz), opts.get("plat")
+    if plat not in hp.PLATFORMS:
+        raise SystemExit("Moxley drafts: --plat must be instagram, facebook or linkedin.")
+    title = _text(opts.get("title"), TITLE_MAX)
+    if not title:
+        raise SystemExit("Moxley drafts: --title is needed.")
+    files = [os.path.realpath(os.path.abspath(os.path.expanduser(f))) for f in opts.get("files") or []]
+    if not files or len(files) > hp.MAX_MEDIA:
+        raise SystemExit("Moxley drafts: a post names 1 to %d pictures or videos with --file." % hp.MAX_MEDIA)
+    for path in files:
+        if not hp.checked_file(path, real, tuple(hp.MEDIA_TYPES), MEDIA_LIMIT):
+            raise SystemExit("Moxley drafts: %s cannot be shown: it must be a picture (.jpg, .jpeg, .png or .webp) or a "
+                             "video (.mp4, .m4v, .mov or .webm) inside the business folder, not hidden, not a link, and "
+                             "not too large." % path)
+    words = os.path.realpath(os.path.abspath(os.path.expanduser(opts.get("words") or "")))
+    if not opts.get("words") or not hp.checked_file(words, real, (".txt",), hp.WORDS_BYTES):
+        raise SystemExit("Moxley drafts: --words names one .txt file with the post's words, inside the business folder.")
+    video = any(os.path.splitext(f)[1].lower() in hp.VIDEO_TYPES for f in files)
+    surf = opts.get("surf") or ("single" if plat == "linkedin" else "reel" if video else "feed45")
+    if surf not in hp.PLATFORMS[plat]:
+        raise SystemExit("Moxley drafts: --surf for %s must be one of: %s." % (plat, ", ".join(hp.PLATFORMS[plat])))
+    when = now or datetime.datetime.now().astimezone()
+    set_for = _text(opts.get("when"), hp.WHEN_MAX)
+    m = DAY.match(set_for)
+    base = "%s-%s-%s-%s" % (m.group(0) if m else when.strftime("%Y-%m-%d"), slug(title), plat, surf)
+    out_dir = pfolder
+    for part in hp.RECORDS_DIR:
+        out_dir = os.path.join(out_dir, part)
+        os.makedirs(out_dir, exist_ok=True)
+    if hp.plain_dir(pfolder, hp.RECORDS_DIR) is None:
+        raise SystemExit("Moxley drafts: %s is not a plain folder, so no post was written." % out_dir)
+    pid, i = base, 2
+    while os.path.lexists(os.path.join(out_dir, pid + ".json")):
+        pid, i = "%s-%d" % (base, i), i + 1
+    doc = {"id": pid, "plat": plat, "surf": surf, "media": files, "text": {"kind": "plain", "file": words},
+           "when": set_for, "account": _text(opts.get("account"), 60), "first_comment": False,
+           "added": when.strftime("%Y-%m-%dT%H:%M:%S%z")}
+    path = os.path.join(out_dir, pid + ".json")
+    write_record(path, doc)
+    return pname, path
 
 
 def cmd_status(folder, did, status):
@@ -694,7 +846,8 @@ def cmd_status(folder, did, status):
 def parse(argv):
     opts, files, pos, i = {}, [], [], 0
     flags = {"--group": "group", "--kind": "kind", "--title": "title", "--client": "client", "--draft-of": "draft_of", "--note": "note",
-             "--session": "session", "--url": "url"}
+             "--session": "session", "--url": "url", "--plat": "plat", "--surf": "surf", "--words": "words",
+             "--when": "when", "--account": "account"}
     while i < len(argv):
         a = argv[i]
         if a == "--file" and i + 1 < len(argv):
@@ -715,6 +868,11 @@ USAGE = ('usage: home_drafts.py add "<project folder>" --kind image|video|page -
          '[--session "<session title>"]\n'
          '       home_drafts.py add "<project folder>" --kind email|text --file <draft .md> '
          '--url http://127.0.0.1:<port>/ --title "<words>" [--session "<session title>"]\n'
+         '       home_drafts.py add "<project folder>" --kind post --file <post record .json> [--file <post record .json>] '
+         '--title "<words>" [--session "<session title>"]\n'
+         '       home_drafts.py post "<project folder>" --plat instagram|facebook|linkedin --file <picture or video> '
+         '[--file <path>] --words <.txt file> --title "<words>" [--when "<YYYY-MM-DD HH:MM>"] [--account "<name>"] '
+         '[--surf reel|feed45|feed11|single|square|doc]\n'
          '       home_drafts.py status "<project folder>" <draft id> draft|approved|not-approved|done|sent\n'
          '       home_drafts.py list "<folder>"')
 
@@ -725,7 +883,7 @@ def main(argv):
             stream.reconfigure(encoding="utf-8")
         except (AttributeError, ValueError):
             pass
-    if not argv or argv[0] not in ("add", "status", "list"):
+    if not argv or argv[0] not in ("add", "post", "status", "list"):
         print(USAGE, file=sys.stderr)
         return 2
     pos, opts = parse(argv[1:])
@@ -737,6 +895,14 @@ def main(argv):
             pname, did, path = cmd_add(pos[0], opts)
             print("Draft saved: %s" % path)
             print("Open it in the Moxley home: %s" % fragment(pname, did))
+            return 0
+        if argv[0] == "post":
+            if len(pos) != 1:
+                print(USAGE, file=sys.stderr)
+                return 2
+            _name, path = cmd_post(pos[0], opts)
+            print("Post saved: %s" % path)
+            print("Show it: add ... --kind post --file \"%s\"" % path)
             return 0
         if argv[0] == "status":
             if len(pos) != 3:

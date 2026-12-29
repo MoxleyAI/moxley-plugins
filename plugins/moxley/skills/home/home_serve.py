@@ -93,6 +93,16 @@ What it answers, and nothing else:
   /h/<id>/draft/<project>/<draft id>/media/<n>
                              one picture or video a draft names, by the same checks and byte
                              ranges as the post media route
+  /h/<id>/draft/<project>/<draft id>/posts.json
+                             a post draft's posts (ENG198, 2026-12-29): the records it names, read
+                             again on every request, with their words and the addresses of their
+                             pictures and videos. Refused like the post read route. Read only
+  /h/<id>/draft/<project>/<draft id>/media/<f>/<n>
+                             picture or video n of the record f of a post draft, by the same
+                             checks and byte ranges as the post media route
+  /h/<id>/screens.json       the size of each screen of this computer in points and millimeters
+                             (home_screens.py), so the post preview can draw a phone at its real
+                             size. Refused like drafts.json. Read only
   /h/<id>/draft/<project>/<draft id>/page
                              the one .html file a page draft names, at most
                              home_drafts.DRAFT_PAGE_LIMIT bytes, under PAGE_CSP like the page route; every answer, refusals included,
@@ -314,7 +324,7 @@ IDLE_DEFAULT = 8 * 60 * 60
 PORTS_DEFAULT = (47620, 47629)
 HOST = "127.0.0.1"
 
-SHELL_FILES = ("home.html", "home.css", "home.js", "fonts.css", "fonts-OFL.txt", "framed.js",
+SHELL_FILES = ("home.html", "home.css", "post-view.js", "home.js", "fonts.css", "fonts-OFL.txt", "framed.js",
                "moxley-logo-small-dark.svg", "moxley-logo-small-light.svg", "moxley-logo-icon.svg")
 
 # The five actions, by the last part of their address, and the label each key is made from.
@@ -355,6 +365,7 @@ LOOKS = ("dark", "light")
 
 BRIDGE_WAIT = 4.0     # seconds an add-on's command may run
 BRIDGE_KEEP = 30.0    # seconds its answer is kept
+SCREENS_KEEP = 3.0    # seconds the sizes of the screens are kept
 BRIDGE_LINE = re.compile(r"^http://127\.0\.0\.1:(\d{1,5})/[^\s\"'<>\\`]*$")
 BUSINESS_ARG = "{business_folder}"
 CARD_FILE = ("home", "card.json")   # an add-on's card file, inside its own install folder
@@ -893,6 +904,7 @@ def site_url_ok(url):
 _HOME_DATA = []
 _HOME_POSTS = []
 _HOME_DRAFTS = []
+_HOME_SCREENS = []
 _HOME_DATA_LOCK = threading.Lock()
 
 
@@ -1263,6 +1275,26 @@ def draft_images(md, biz, hp):
 def home_drafts():
     """home_drafts.py beside this file, loaded the same way: drafts waiting for approval."""
     return _load_beside("home_drafts.py", "merlin_home_drafts", _HOME_DRAFTS)
+
+
+def home_screens():
+    """home_screens.py beside this file, loaded the same way: how big each screen is."""
+    return _load_beside("home_screens.py", "merlin_home_screens", _HOME_SCREENS)
+
+
+class ScreensCache:
+    """The screens of this computer, read again after SCREENS_KEEP seconds."""
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.kept = None
+
+    def get(self):
+        with self.lock:
+            if self.kept is None or time.monotonic() - self.kept[0] >= SCREENS_KEEP:
+                extra = {"creationflags": NO_WINDOW} if os.name == "nt" else None
+                self.kept = (time.monotonic(), home_screens().read(extra=extra))
+            return self.kept[1]
 
 
 def addon_definitions(addons_file):
@@ -1890,10 +1922,12 @@ class Handler(BaseHTTPRequestHandler):
             return self.data(fid, business)
         if parts == ["drafts.json"]:
             return self.drafts_list(fid, business)
+        if parts == ["screens.json"]:
+            return self.screens()
         if parts == ["shell-version.json"]:
             return self.shell_version()
         if parts[0] == "draft":
-            return self.draft_read(parts, business)
+            return self.draft_read(parts, fid, business)
         if len(parts) >= 3 and parts[0] == "samples":
             return self.sample(parts[1], parts[2:])
         if parts[0] == "page":
@@ -2162,7 +2196,16 @@ class Handler(BaseHTTPRequestHandler):
         out = [hdr.public(r, biz, fid, quote, hd, hp) for r in recs]
         return self.json_answer(200, {"drafts": out})
 
-    def draft_read(self, parts, business):
+    def screens(self):
+        """/h/<id>/screens.json: {"screens": [...]} (home_screens.py). No key; only to the home's
+        own fetch. Read only."""
+        dest = (self.headers.get("Sec-Fetch-Dest") or "").strip().lower()
+        site = (self.headers.get("Sec-Fetch-Site") or "").strip().lower()
+        if site not in ("", "same-origin") or dest not in ("", "empty"):
+            return self.refuse(403, "forbidden")
+        return self.json_answer(200, {"screens": self.server.screens.get()})
+
+    def draft_read(self, parts, fid, business):
         """/h/<id>/draft/<project>/<draft id>/media/<n>, one picture or video of a draft, with
         byte ranges, and /h/<id>/draft/<project>/<draft id>/page, a page draft under PAGE_CSP.
         The record and its file are found and checked again on every request. Read only."""
@@ -2220,6 +2263,24 @@ class Handler(BaseHTTPRequestHandler):
             found = hdr.file_check(rec, 0, biz, hd, hp)
             url = preview_address(rec["kind"], port, found[0]) if found else None
             return self.json_answer(200, {"alive": bool(url), "url": url})
+        if len(parts) == 4 and parts[3] == "posts.json":
+            if site not in ("", "same-origin") or dest not in ("", "empty"):
+                return self.refuse(403, "forbidden")
+            if not hdr.DRAFT_ID.match(parts[2]):
+                return self.refuse(404, "not found")
+            hd, hp = home_data(), home_posts()
+            biz, rec = hdr.find(business, parts[1], parts[2], hd, hp)
+            if not rec or rec["kind"] != "post":
+                return self.refuse(404, "not found")
+            return self.json_answer(200, {"posts": hdr.draft_posts(rec, biz, fid, quote, hp)})
+        if len(parts) == 6 and parts[3] == "media":
+            if site not in ("", "same-origin") or dest not in ("", "empty", "image", "video", "audio"):
+                return self.refuse(403, "forbidden")
+            if not hdr.DRAFT_ID.match(parts[2]) or not all(re.fullmatch(r"[0-9]{1,3}", p) for p in parts[4:]):
+                return self.refuse(404, "not found")
+            hd, hp = home_data(), home_posts()
+            biz, rec = hdr.find(business, parts[1], parts[2], hd, hp)
+            return self.stream_media(hdr.post_media(rec, int(parts[4]), int(parts[5]), biz, hp) if rec else None)
         if len(parts) == 5 and parts[3] == "media":
             if site not in ("", "same-origin") or dest not in ("", "empty", "image", "video", "audio"):
                 return self.refuse(403, "forbidden")
@@ -2486,6 +2547,10 @@ class Handler(BaseHTTPRequestHandler):
 
 class Server(ThreadingHTTPServer):
     daemon_threads = True
+    # The waiting line for connections the server has not picked up yet. Python's own is 5, and a
+    # page that asks for 12 files or more in one instant had the rest refused: the home then said
+    # "Could not read your business folder" (ENG189). 128 is the most a Mac allows by default.
+    request_queue_size = 128
     # On a Mac the same port must be reusable at once after an older server stops. On
     # Windows the same option would let two servers listen on one port, so it is off there.
     allow_reuse_address = os.name != "nt"
@@ -2504,6 +2569,7 @@ class Server(ThreadingHTTPServer):
         self.core = own_core()
         self.addons_path = addons_path
         self.bridge = BridgeCache()
+        self.screens = ScreensCache()
         self.settings_lock = threading.Lock()
         self.posts_lock = threading.Lock()   # one post write at a time, so the last one holds
         self.open_url = open_url

@@ -1867,11 +1867,11 @@
 
   var CARD_KEY = /^[0-9]{4}-[0-9]{2}-[0-9]{2}-[a-z]{2,4}-[0-9]{1,2}$/;
   var PV_PLATS = {
-    instagram: { label: 'Instagram', cut: 'Instagram shows the first 125 characters, then “… more”.',
+    instagram: { label: 'Instagram', cut: 'Instagram shows the first 125 characters. Below the dashed line is behind “… more”.',
       surfs: ['reel', 'feed45'], caption: 'Instagram caption' },
-    facebook: { label: 'Facebook', cut: 'Facebook shows the first 250 characters on a phone, then “See more”.',
+    facebook: { label: 'Facebook', cut: 'Facebook shows the first 250 characters on a phone. Below the dashed line is behind “See more”.',
       surfs: ['feed45', 'reel'], caption: 'Facebook post' },
-    linkedin: { label: 'LinkedIn', cut: 'LinkedIn shows the first 210 characters on a computer, 140 on a phone.',
+    linkedin: { label: 'LinkedIn', cut: 'LinkedIn shows the first 210 characters on a computer, 140 on a phone. Below the dashed line is behind “more”.',
       surfs: ['single', 'square'], caption: 'LinkedIn post' }
   };
   var PV_SURFS = {
@@ -1880,14 +1880,13 @@
     square: { label: 'Square', ar: 1 }, doc: { label: 'Document', ar: 1 }
   };
   var PV_CODES = { ig: 'instagram', fb: 'facebook', li: 'linkedin' };
-  var PV_CUT = { instagram: 125, facebook: 250, linkedin: 210 };
   var PV_PUB = ['pub', 'published', 'posted', 'live'];
   var PV_LOCKED = 'Posted. Its words can’t change here.';
   var PV_NOTE = 'Not saved: ';
   var PV_SCHEDULED = 'Saving changes the draft, not the post already scheduled. It keeps its old words until it is scheduled again.';
   var PV_TIMEOUT = 20000;
   var pv = { box: null, open: false, key: null, seq: 0, cards: [], stages: [], src: null, data: null,
-    post: null, surf: null, media: 0, chain: null, conflict: false, closing: null, scrub: false, made: {} };
+    post: null, surf: null, chain: null, conflict: false, closing: null, made: {}, view: null, goTo: null };
 
   function pvText(v, max) {
     return typeof v === 'string' ? v.slice(0, max) : '';
@@ -1962,6 +1961,11 @@
       pv.stages = cleanStages(d.stages);
       pv.src = e.source;
       if (pv.open) pvDraw();
+      else if (pv.goTo) {   /* opened from a draft: the calendar shows that post's own card */
+        var want = pv.goTo;
+        pv.goTo = null;
+        setTimeout(function () { pvTell({ closed: want }); }, 400);
+      }
       return;
     }
     if (typeof d.open !== 'string' || !CARD_KEY.test(d.open) || !personActed()) return;
@@ -2044,41 +2048,17 @@
 
     var body = el('div', 'pv-body');
     var left = el('div', 'pv-left');
-    var stage = el('div', 'pv-stage');
-    stage.id = 'pvStage';
-    var shot = el('div', 'pv-shot');
-    shot.id = 'pvShot';
-    stage.appendChild(shot);
-    var bar = el('div', 'pv-bar');
-    bar.id = 'pvBar';
-    var track = el('div', 'pv-track');
-    track.id = 'pvTrack';
-    track.setAttribute('role', 'slider');
-    track.setAttribute('aria-label', 'Where in the video');
-    track.tabIndex = 0;
-    var fill = el('div', 'pv-fill');
-    fill.id = 'pvFill';
-    var knob = el('div', 'pv-knob');
-    knob.id = 'pvKnob';
-    add(track, fill, knob);
-    var row = el('div', 'pv-barrow');
-    var time = el('span', 'pv-time', '0:00 / 0:00');
-    time.id = 'pvTime';
-    var btns = el('span', 'pv-btns');
-    var mprev = pvBtn('pv-txt', 'Previous picture', '‹');
-    mprev.id = 'pvMPrev';
-    var mcount = el('span', 'pv-mcount');
-    mcount.id = 'pvMCount';
-    var mnext = pvBtn('pv-txt', 'Next picture', '›');
-    mnext.id = 'pvMNext';
-    var play = pvBtn('pv-txt', null, '▶ Play');
-    play.id = 'pvPlay';
-    var sound = pvBtn('pv-txt', null, 'Sound off');
-    sound.id = 'pvSound';
-    add(btns, mprev, mcount, mnext, play, sound);
-    add(row, time, btns);
-    add(bar, track, row);
-    add(left, stage, bar);
+    /* the choices in one row over both columns, so the post keeps the height */
+    var tools = el('div', 'pp-tools');
+    tools.id = 'pvTools';
+    var rowTop = add(el('div', 'pp-top'), tools);
+    var sw = el('div', 'pp-sw');
+    sw.id = 'pvSw';
+    var stage = el('div', 'pp-stage');
+    stage.id = 'pvShot';
+    add(left, sw, stage);
+    var key = el('div', 'pp-keybox');
+    key.id = 'pvKey';
 
     var words = el('div', 'pv-words');
     var wl = el('label', 'pv-kick');
@@ -2087,6 +2067,11 @@
     var ta = el('textarea', 'pv-text');
     ta.id = 'pvText';
     ta.setAttribute('spellcheck', 'true');
+    var line = el('div', 'pp-foldline', '');
+    line.id = 'pvFold';
+    line.hidden = true;
+    line.setAttribute('aria-hidden', 'true');
+    var tbox = add(el('div', 'pp-textbox'), ta, line);
     var lock = el('div', 'pv-lock');
     lock.id = 'pvLock';
     var foot = el('div', 'pv-foot');
@@ -2102,11 +2087,11 @@
     sched.id = 'pvSched';
     var place = el('div', 'pv-place');
     place.id = 'pvPlace';
-    add(words, wl, ta, lock, foot, sched, place);
+    add(words, key, wl, tbox, lock, foot, sched, place);
     add(body, left, words);
 
-    var hint = el('div', 'pv-hint', 'Changes save when you click outside the words. ‹ › move to the next post on the calendar. Esc closes.');
-    add(win, top, body, hint);
+    var hint = el('div', 'pv-hint', 'Changes save when you click outside the words. ← → move through the slides. ‹ › at the top move to the next post on the calendar. Esc closes.');
+    add(win, top, rowTop, body, hint);
     add(box, scrim, win);
     document.body.appendChild(box);
     pv.box = box;
@@ -2128,21 +2113,21 @@
     });
     ta.addEventListener('blur', function () { pvFlush(); });
     ta.addEventListener('input', pvCount);
+    ta.addEventListener('scroll', pvFold);
     ta.addEventListener('mousedown', pvUnconflict);
     ta.addEventListener('keydown', pvUnconflict);
-    mprev.addEventListener('click', function () { pvMedia(-1); });
-    mnext.addEventListener('click', function () { pvMedia(1); });
-    play.addEventListener('click', pvPlay);
-    sound.addEventListener('click', pvSound);
-    pvScrubWire(track);
+    pv.view = ppCreate({ id: 'pp', tools: tools, sw: sw, stage: stage, key: key,
+      calendar: function () { return pvCalendar(); },
+      openCalendar: function () { pvClose(); } });
     win.addEventListener('keydown', pvKeys);
     return box;
   }
 
   function pvKeys(e) {
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); if (!zvClose()) pvClose(); return; }
+    if (pv.view && pv.view.key(e)) { e.preventDefault(); return; }
     if (e.key !== 'Tab') return;
-    var list = $$('#pvWin button, #pvWin textarea, #pvWin [tabindex]').filter(function (n) {
+    var list = $$('#pvWin button, #pvWin input, #pvWin textarea, #pvWin [tabindex]').filter(function (n) {
       return !n.disabled && !n.hidden && n.offsetParent !== null;
     });
     if (!list.length) return;
@@ -2167,14 +2152,13 @@
     pv.data = null;
     pv.post = null;
     pv.conflict = false;
-    pv.media = 0;
     pv.surf = null;
     if (fromClick) pvSetHash('#marketing/post/' + key);
     clearTimeout(pv.closing);
     box.hidden = false;
     box.classList.remove('off');
     setTimeout(function () { if (pv.open && pv.box) pv.box.classList.add('on'); }, 10);
-    setTimeout(function () { if (pv.open) pvFit(); }, 220);  /* again once the window has its size */
+    setTimeout(function () { if (pv.open) { pv.view.fit(); pvFold(); } }, 220);  /* again once the window has its size */
     pvDraw();
     var c = $('#pvClose');
     if (c && c.focus) c.focus();
@@ -2207,7 +2191,6 @@
     if (!pv.data) return;
     pv.data.posts.forEach(function (p) { if (p.id === id) pv.post = p; });
     pv.surf = null;
-    pv.media = 0;
     pv.conflict = false;
     pvDraw();
   }
@@ -2230,8 +2213,7 @@
     var done = pvFlush();
     pv.open = false;
     pv.seq++;
-    var v = $('#pvVideo');
-    if (v && v.pause) { try { v.pause(); } catch (e) { /* gone */ } }
+    pv.view.stop();
     var box = pv.box;
     box.classList.remove('on');
     box.classList.add('off');
@@ -2277,6 +2259,7 @@
     pvDrawSegs();
     pvDrawShot();
     pvDrawWords(card, plat, keepText);
+    pv.view.fit();
     pvReady();
   }
 
@@ -2315,119 +2298,141 @@
     var plat = pv.post ? pv.post.plat : card ? PV_CODES[card.ch] : null;
     var surf = $('#pvSurf');
     surf.textContent = '';
-    var list = plat ? PV_PLATS[plat].surfs.slice() : [pv.surf];
-    if (list.indexOf(pv.surf) < 0) list.unshift(pv.surf);
+    ppSurfs(surf, plat, pv.surf, pv.post && pv.post.media);
+  }
+
+  /* ---------- the preview both windows share (shell/post-view.js, ENG198) */
+
+  /* The ways this post can show, as buttons. Pictures never show as a Reel, so with one way left
+     there is nothing to choose and no row. */
+  function ppSurfs(seg, plat, now, media) {
+    seg.textContent = '';
+    var pictures = Array.isArray(media) && media.length && !media.some(function (m) { return m && m.video; });
+    var list = (plat ? PV_PLATS[plat].surfs : [now]).filter(function (s) { return !(pictures && s === 'reel'); });
+    if (list.indexOf(now) < 0) list.unshift(now);
+    seg.hidden = list.length < 2;
     list.forEach(function (s) {
       if (!PV_SURFS[s]) return;
       var b = pvBtn(null, null, PV_SURFS[s].label);
       b.dataset.v = s;
-      b.setAttribute('aria-pressed', s === pv.surf ? 'true' : 'false');
-      surf.appendChild(b);
+      b.setAttribute('aria-pressed', s === now ? 'true' : 'false');
+      seg.appendChild(b);
     });
   }
 
-  function pvFit() {
-    var stage = $('#pvStage'), shot = $('#pvShot');
-    if (!stage || !shot || !stage.getBoundingClientRect) return;
-    var r = stage.getBoundingClientRect();
-    var ar = (PV_SURFS[pv.surf] || PV_SURFS.feed45).ar;
-    var w = r.width, h = r.height;
-    if (!(w > 0) || !(h > 0)) return;
-    if (w / h > ar) w = h * ar; else h = w / ar;
-    shot.style.width = Math.floor(w) + 'px';
-    shot.style.height = Math.floor(h) + 'px';
-    var bar = $('#pvBar');
-    if (bar) bar.style.width = Math.max(260, Math.floor(w)) + 'px';
+  /* The screens of this computer, read by the server (screens.json), and the sizes the person
+     checked with a bank card, kept in this browser per screen. */
+  var ss = { list: null, busy: false, at: 0, views: [] };
+  function ssKey() { return 'moxley-home-screens'; }
+  function ssSaved() {
+    try {
+      var o = JSON.parse(window.localStorage.getItem(ssKey()) || '{}');
+      return o && typeof o === 'object' && !Array.isArray(o) ? o : {};
+    } catch (e) { return ss.kept || {}; }
+  }
+  function ssSave(key, v) {
+    var o = ssSaved();
+    if (v > 0) o[key] = v; else delete o[key];
+    ss.kept = o;
+    try { window.localStorage.setItem(ssKey(), JSON.stringify(o)); } catch (e) { /* kept for this visit only */ }
+  }
+  function ssLoad() {
+    if (ss.busy) return;
+    ss.busy = true;
+    ss.at = Date.now();
+    fetchFor(pvHere() + 'screens.json', PV_TIMEOUT, function (r) { return r.ok && r.status === 200 ? r.json() : null; })
+      .then(function (d) { return d; }, function () { return null; })
+      .then(function (d) {
+        ss.busy = false;
+        ss.list = d && Array.isArray(d.screens) ? d.screens : [];
+        ss.views.forEach(function (v) { v.redraw(); });
+      });
+  }
+  function ssEnv() {
+    var sc = window.screen || {};
+    var me = { w: sc.width, h: sc.height, x: sc.availLeft, y: sc.availTop };
+    var known = ss.list && ss.list.some(function (s) { return Math.abs(s.w - me.w) <= 1 && Math.abs(s.h - me.h) <= 1; });
+    if (!ss.list || (!known && Date.now() - ss.at > 5000)) ssLoad();   /* a screen plugged in since */
+    return { screen: me, dpr: window.devicePixelRatio, screens: ss.list || [], saved: ssSaved(), wait: !ss.list };
   }
 
-  function pvShotNote(shot, head, line) {
-    var n = el('div', 'pv-empty');
-    add(n, el('b', null, head), line ? el('span', null, line) : null);
-    shot.appendChild(n);
+  function ppCreate(o) {
+    o.env = ssEnv;
+    o.checked = ssSave;
+    var v = window.MoxleyPostView.create(o);
+    ss.views.push(v);
+    return v;
+  }
+
+  /* Who the preview says is posting: the record's own account name, else the business. */
+  function ppName(post) {
+    var b = (HOME && HOME.business) || {};
+    return pvText(post && post.account, 60) || pvText(b.name, 60) || base(b.folder);
+  }
+
+  /* Why the calendar cannot open for this add-on state, or null when the add-on is on. */
+  function calLocked() {
+    var a = addonById('marketing');
+    if (a && a.state === 'activated') return null;
+    var name = a ? a.name : 'Moxley for Marketing';
+    return a && a.state === 'bought-not-installed'
+      ? 'The calendar comes with ' + name + '. It is part of your account but not installed on this computer. Say: install my Moxley tools.'
+      : 'The calendar comes with the marketing add-on, ' + name + '. The preview is yours to keep using without it.';
+  }
+
+  function pvCalendar() {
+    var why = calLocked();
+    return why ? { on: false, line: why } : { on: true };
+  }
+
+  /* The content calendar of a draft's project: the client's shared page or the home's own
+     Marketing page. {on, line, go}. */
+  function drCalendar(d) {
+    var why = calLocked();
+    if (why) return { on: false, line: why };
+    if (!dr.posts) return { on: false, line: '' };   /* still opening: nothing is known yet */
+    var go = drBackground(d), a = addonById('marketing');
+    if (go.indexOf('#shared/') !== 0 && go !== '#marketing') go = a && a.page && drCard() ? '#marketing' : null;
+    if (go && go.indexOf('#shared/') === 0 && !/\/marketing$/.test(go)) go = null;
+    return go ? { on: true, go: go } : { on: false, line: 'This project has no content calendar yet. Ask Claude to set one up.' };
+  }
+
+  /* Opens it, and once the calendar says it is ready, asks it to show the post's own card. */
+  function calOpen(go, card) {
+    pv.goTo = card || null;
+    dr.wantCal = true;
+    if (location.hash === go) route(); else location.hash = go;
   }
 
   function pvDrawShot() {
-    var shot = $('#pvShot');
-    var old = $('#pvVideo');
-    if (old && old.pause) { try { old.pause(); } catch (e) { /* gone */ } }
-    shot.textContent = '';
-    var s = PV_SURFS[pv.surf] || PV_SURFS.feed45;
-    shot.className = 'pv-shot' + (s.reel ? ' reel' : '') + (s.ar > 1 ? ' wide' : '');
-    var card = pvCard(pv.key);
-    var post = pv.post;
-    var media = post && Array.isArray(post.media) ? post.media : [];
-    if (pv.media >= media.length) pv.media = 0;
-    var m = media[pv.media];
-    var url = m ? pvMediaUrl(pv.key, m) : null;
-    $('#pvBar').hidden = true;
+    var card = pvCard(pv.key), post = pv.post, note = null;
+    var media = (post && Array.isArray(post.media) ? post.media : []).map(function (m) {
+      return { url: pvMediaUrl(pv.key, m), video: !!(m && m.video), name: m && m.name ? String(m.name) : '' };
+    }).filter(function (m) { return m.url; });
     if (!pv.data) {
-      pvShotNote(shot, 'Opening the post…', null);
+      note = { head: 'Opening the post…' };
     } else if (!post && pvIsPub(card)) {
-      pvShotNote(shot, 'Posted. No copy of its picture or words is on this computer.', card.result ? 'How it did: ' + card.result : null);
-    } else if (!url) {
+      note = { head: 'Posted. No copy of its picture or words is on this computer.', line: card.result ? 'How it did: ' + card.result : null };
+    } else if (!media.length) {
       var plat = post ? PV_PLATS[post.plat].label : card ? (card.chName || 'this channel') : 'this channel';
-      pvShotNote(shot, pv.data.failed ? 'This post could not be read.' : 'No picture or video yet',
-        pv.data.failed ? 'Ask Claude to open your Moxley home again.' : 'When this slot gets its picture or video, it shows here, the way ' + plat + ' will show it.');
-    } else if (m.video) {
-      var v = el('video', 'pv-media');
-      v.id = 'pvVideo';
-      v.muted = true;
-      v.loop = true;
-      v.playsInline = true;
-      v.setAttribute('playsinline', '');
-      v.preload = 'auto';
-      v.src = url;
-      shot.appendChild(v);
-      $('#pvBar').hidden = false;
-      pvVideoWire(v);
-    } else {
-      var img = el('img', 'pv-media zoomable');
-      img.alt = m.name ? String(m.name) : '';
-      img.title = 'Click for full screen';
-      img.src = url;
-      img.addEventListener('click', pvBig);
-      shot.appendChild(img);
+      note = { head: pv.data.failed ? 'This post could not be read.' : 'No picture or video yet',
+        line: pv.data.failed ? 'Ask Claude to open your Moxley home again.' : 'When this slot gets its picture or video, it shows here, the way ' + plat + ' will show it.' };
     }
-    $('#pvBig').hidden = !(url && !m.video);
-    if (s.reel && post) {
-      var ov = el('div', 'pv-ov');
-      var cap = el('div', 'pv-cap');
-      cap.id = 'pvCap';
-      add(ov, el('span', 'pv-ovt', post.plat === 'facebook' ? 'Reels' : 'Reels'), cap);
-      shot.appendChild(ov);
-    }
-    if (media.length > 1) $('#pvBar').hidden = false;
-    $('#pvMPrev').hidden = $('#pvMNext').hidden = $('#pvMCount').hidden = media.length < 2;
-    $('#pvMCount').textContent = media.length > 1 ? (pv.media + 1) + ' of ' + media.length : '';
-    var isVid = !!(m && m.video && url);
-    $('#pvTrack').hidden = $('#pvTime').hidden = $('#pvPlay').hidden = $('#pvSound').hidden = !isVid;
-    pvCap();
-    pvFit();
+    pv.view.draw({ id: pv.key + '|' + (post ? post.id : ''), plat: post ? post.plat : 'instagram', surf: pv.surf, name: ppName(post),
+      caption: $('#pvText').value || '', media: media, note: note });
+    $('#pvBig').hidden = !(pv.view.current() && !pv.view.current().video);
   }
 
   /* zoom-viewer 2026-12-11 */
   function pvBig() {
-    var media = pv.post && Array.isArray(pv.post.media) ? pv.post.media : [];
-    var m = media[pv.media];
-    var url = m && !m.video ? pvMediaUrl(pv.key, m) : null;
-    if (url) zvOpen('image', url, m.name ? String(m.name) : '');
+    var m = pv.view.current();
+    if (m && m.url && !m.video) zvOpen('image', m.url, m.name);
   }
 
-  function pvMedia(d) {
-    var media = pv.post && pv.post.media ? pv.post.media : [];
-    if (media.length < 2) return;
-    pv.media = (pv.media + d + media.length) % media.length;
-    pvDrawShot();
-  }
-
-  function pvCap() {
-    var cap = $('#pvCap');
-    if (!cap) return;
-    var ta = $('#pvText');
-    var chars = Array.from(ta ? ta.value || '' : '');
-    var lim = PV_CUT[pv.post ? pv.post.plat : 'instagram'] || 125;
-    cap.textContent = chars.slice(0, lim).join('').replace(/\s+/g, ' ');
-    if (chars.length > lim) cap.appendChild(el('i', null, '… more'));
+  /* The dashed line in the words, where the platform hides the rest. */
+  function pvFold() {
+    if (!pv.box || !pv.open) return;
+    window.MoxleyPostView.foldLine($('#pvText'), $('#pvFold'), $('#pvText').value || '', window.MoxleyPostView.LIMIT[pv.post ? pv.post.plat : 'instagram']);
   }
 
   function pvLock(text) {
@@ -2498,7 +2503,8 @@
     var ta = $('#pvText');
     var n = Array.from(ta.value || '').length;
     $('#pvCount').textContent = n + (n === 1 ? ' character' : ' characters');
-    pvCap();
+    pv.view.caption(ta.value || '');
+    pvFold();
   }
 
   function pvReady() {
@@ -2623,83 +2629,6 @@
     pvLock(null);
   }
 
-  /* ---------- the video bar: a click or a drag anywhere on it jumps there */
-
-  function pvClock(t) {
-    t = isFinite(t) && t > 0 ? Math.floor(t) : 0;
-    return Math.floor(t / 60) + ':' + ('0' + (t % 60)).slice(-2);
-  }
-
-  function pvShowTime(v) {
-    var d = v.duration, t = v.currentTime;
-    var p = isFinite(d) && d > 0 ? Math.min(1, Math.max(0, t / d)) : 0;
-    $('#pvFill').style.width = (p * 100) + '%';
-    $('#pvKnob').style.left = (p * 100) + '%';
-    $('#pvTime').textContent = pvClock(t) + ' / ' + pvClock(d);
-    $('#pvTrack').setAttribute('aria-valuenow', String(Math.round(t)));
-    $('#pvPlay').textContent = v.paused ? '▶ Play' : '❚❚ Pause';
-    $('#pvSound').textContent = v.muted ? 'Sound off' : 'Sound on';
-  }
-
-  function pvVideoWire(v) {
-    ['timeupdate', 'loadedmetadata', 'durationchange', 'play', 'pause', 'seeked', 'volumechange'].forEach(function (t) {
-      v.addEventListener(t, function () { if (!pv.scrub || t !== 'timeupdate') pvShowTime(v); });
-    });
-    var go = v.play && v.play();
-    if (go && go.catch) go.catch(function () { /* stays paused until Play */ });
-  }
-
-  function pvSeekTo(clientX) {
-    var v = $('#pvVideo'), tr = $('#pvTrack');
-    if (!v || !tr || !(v.duration > 0)) return;
-    var r = tr.getBoundingClientRect();
-    if (!(r.width > 0)) return;
-    var p = Math.min(1, Math.max(0, (clientX - r.left) / r.width));
-    v.currentTime = p * v.duration;
-    $('#pvFill').style.width = (p * 100) + '%';
-    $('#pvKnob').style.left = (p * 100) + '%';
-    $('#pvTime').textContent = pvClock(p * v.duration) + ' / ' + pvClock(v.duration);
-  }
-
-  function pvScrubWire(tr) {
-    tr.addEventListener('pointerdown', function (e) {
-      if (e.button !== undefined && e.button !== 0) return;
-      e.preventDefault();
-      pv.scrub = true;
-      try { tr.setPointerCapture(e.pointerId); } catch (x) { /* fine without */ }
-      pvSeekTo(e.clientX);
-    });
-    tr.addEventListener('pointermove', function (e) { if (pv.scrub) pvSeekTo(e.clientX); });
-    var end = function (e) {
-      if (!pv.scrub) return;
-      pv.scrub = false;
-      if (e && e.clientX !== undefined && e.type === 'pointerup') pvSeekTo(e.clientX);
-    };
-    tr.addEventListener('pointerup', end);
-    tr.addEventListener('pointercancel', end);
-    tr.addEventListener('keydown', function (e) {
-      var v = $('#pvVideo');
-      if (!v || !(v.duration > 0)) return;
-      if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
-        e.preventDefault();
-        v.currentTime = Math.min(v.duration, Math.max(0, v.currentTime + (e.key === 'ArrowRight' ? 5 : -5)));
-      }
-    });
-  }
-
-  function pvPlay() {
-    var v = $('#pvVideo');
-    if (!v) return;
-    if (v.paused) { var p = v.play(); if (p && p.catch) p.catch(function () {}); } else v.pause();
-  }
-
-  function pvSound() {
-    var v = $('#pvVideo');
-    if (!v) return;
-    v.muted = !v.muted;
-    pvShowTime(v);
-  }
-
   /* ---------------------------------------------------------------- router */
 
   function pageOnFiles(a) {
@@ -2724,8 +2653,9 @@
      (drafts-done-button 2026-12-11): Done takes the draft on screen off the waiting list, through
      the keyed POST draft_done with project= and draft=, an empty body. Only that draft's status
      changes, to "done"; the rest of its group keeps waiting. */
-  var dr = { list: [], view: [], filt: 'draft', who: '', cur: null, n: 0, box: null, seq: 0, opener: null };
-  var DR_KIND = { image: 'Picture', video: 'Video', page: 'Page', email: 'Email', text: 'Text' };
+  var dr = { list: [], view: [], filt: 'draft', who: '', cur: null, n: 0, box: null, seq: 0, opener: null, wantCal: false,
+    pp: null, posts: null, at: 0, plat: null, surf: null };
+  var DR_KIND = { image: 'Picture', video: 'Video', page: 'Page', email: 'Email', text: 'Text', post: 'Post' };
   /* ---------------------------------------------------------------- zoom viewer (zoom-viewer 2026-12-11)
      A picture or a page draft opens over the whole window from the drafts window or the post
      preview: ⤢ or a click on the picture. Zoom with + and −, the wheel, a pinch or a double click;
@@ -3098,6 +3028,9 @@
     big.id = 'dwBig';
     var ctl = add(el('div', 'dwctl'), cnt, prev, next, big, done, min, close);
     var top = add(el('div', 'pv-top'), head, tag, ctl);
+    var choices = el('div', 'pp-top');   /* a post draft's posts, channels and views (ENG198) */
+    choices.id = 'dwTop';
+    choices.hidden = true;
     var stage = el('div', 'dwstage');
     stage.id = 'dwStage';
     var info = el('div', 'dwinfo');
@@ -3105,7 +3038,7 @@
     var body = add(el('div', 'pv-body dwbody'), stage, info);
     var hint = el('div', 'dwhint');
     hint.id = 'dwHint';
-    add(win, top, body, hint);
+    add(win, top, choices, body, hint);
     add(box, scrim, win);
     document.body.appendChild(box);
     /* clicking outside does nothing: only – and ✕ put the draft away */
@@ -3117,6 +3050,7 @@
     big.addEventListener('click', drBig);
     win.addEventListener('keydown', function (e) {
       if (e.target && /^(VIDEO|INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
+      if (dr.cur && dr.cur.kind === 'post') { if (dr.pp && dr.pp.key(e)) e.preventDefault(); return; }
       if (e.key === 'ArrowLeft') { e.preventDefault(); drStep(-1); }
       if (e.key === 'ArrowRight') { e.preventDefault(); drStep(1); }
     });
@@ -3127,6 +3061,11 @@
   /* zoom-viewer 2026-12-11: the picture or page on show, full screen */
   function drBig() {
     var d = dr.cur, f = d && d.files[dr.n];
+    if (d && d.kind === 'post') {
+      var s = dr.pp && dr.pp.current();
+      if (s && s.url && !s.video) zvOpen('image', s.url, s.name);
+      return;
+    }
     if (!f || !f.url) return;
     if (d.kind === 'image') zvOpen('image', f.url, d.title);
     else if (d.kind === 'page' && dr.liveUrl) zvOpen('page', dr.liveUrl, d.title);
@@ -3178,17 +3117,39 @@
     box.classList.toggle('dwtx', d.kind === 'text');
     box.classList.toggle('dwlv', !!DR_LIVE[d.kind]);
     box.classList.toggle('dwwide', d.kind === 'page');
+    box.classList.toggle('dwpost', d.kind === 'post');
+    $('#dwTop').textContent = '';
+    $('#dwTop').hidden = d.kind !== 'post';
     drSave(d.project, { id: d.id, min: false });
     drHint(d, false);
     var old = stage.querySelector('video');
     if (old && old.pause) { try { old.pause(); } catch (e) { /* gone */ } }
+    if (dr.pp) dr.pp.stop();
     stage.textContent = '';
     if (dr.n >= d.files.length) dr.n = 0;
+    if (d.kind === 'post') {
+      drPosts(stage, d);
+      box.hidden = false;
+      box.classList.remove('off');
+      setTimeout(function () { if (dr.box && !dr.box.hidden) dr.box.classList.add('on'); }, 10);
+      return;
+    }
     /* play at once only when a clip was picked or the one before ended; any other redraw opens paused */
     var autoplay = !!dr.autoplay;
     dr.autoplay = false;
     var f = d.files[dr.n];
     $('#dwBig').hidden = !(f && f.url && (d.kind === 'image' || d.kind === 'page'));
+    /* the number buttons sit above the picture or video, never under it (ENG198) */
+    if (d.files.length > 1) {
+      var strip = el('div', 'dwstrip');
+      d.files.forEach(function (x, n) {
+        var b = pvBtn('dwpick', x.name, String(n + 1));
+        b.setAttribute('aria-pressed', n === dr.n ? 'true' : 'false');
+        b.addEventListener('click', function () { dr.n = n; dr.autoplay = d.kind === 'video'; drDrawWin(); });
+        strip.appendChild(b);
+      });
+      stage.appendChild(strip);
+    }
     if (!f || !f.url) add(stage, add(el('div', 'pv-empty'), el('b', null, 'This file is no longer there'), el('span', null, f ? f.name : '')));
     else if (DR_LIVE[d.kind]) drLive(stage, d, f);
     else if (d.kind === 'page' && d.preview) drLivePage(stage, d, f);
@@ -3218,16 +3179,6 @@
       im.src = f.url;
       im.addEventListener('click', drBig);
       stage.appendChild(im);
-    }
-    if (d.files.length > 1) {
-      var strip = el('div', 'dwstrip');
-      d.files.forEach(function (x, n) {
-        var b = pvBtn('dwpick', x.name, String(n + 1));
-        b.setAttribute('aria-pressed', n === dr.n ? 'true' : 'false');
-        b.addEventListener('click', function () { dr.n = n; dr.autoplay = d.kind === 'video'; drDrawWin(); });
-        strip.appendChild(b);
-      });
-      stage.appendChild(strip);
     }
     var info = $('#dwInfo');
     info.textContent = '';
@@ -3284,6 +3235,134 @@
         drDrawWin();
       });
     });
+  }
+
+  /* ---------- a post draft (ENG198): several real posts, each with its Instagram, Facebook or
+     LinkedIn version, in the preview the calendar's window uses. Its words are read only here: they
+     change in the calendar's window or in the chat. */
+  function drPosts(stage, d) {
+    var pick = el('div', 'pp-pick'), tools = el('div', 'pp-tools'), sw = el('div', 'pp-sw'), st = el('div', 'pp-stage'), key = el('div', 'pp-keybox');
+    pick.id = 'dwPick';
+    tools.id = 'dwTools';
+    sw.id = 'dwSw';
+    st.id = 'dwShot';
+    key.id = 'dwKey';
+    var words = el('div', 'pp-words');
+    words.id = 'dwWords';
+    add($('#dwTop'), pick, tools);
+    add(stage, sw, st);
+    var info = $('#dwInfo');
+    info.textContent = '';
+    add(info, key, words, d.note ? drInfoBox('Note', d.note) : null,
+      d.session ? drInfoBox('Answer in', d.session) : null,
+      drInfoBox('Made', drWhen(d.made) || '—'));
+    if (dr.pp) ss.views = ss.views.filter(function (v) { return v !== dr.pp; });
+    dr.pp = ppCreate({ id: 'dp', tools: tools, sw: sw, stage: st, key: key,
+      calendar: function () { return drCalendar(d); },
+      openCalendar: function () { var c = drCalendar(d); if (c.on) calOpen(c.go, drCard()); } });
+    $('#dwBig').hidden = true;
+    var same = dr.posts && dr.posts.of === d;
+    if (!same) { dr.posts = null; dr.at = 0; dr.plat = null; dr.surf = null; }
+    drPostDraw(d);
+    var tok = dr.liveTok = {};
+    fetchFor(d.files[0].url, PV_TIMEOUT, function (r) { return r.ok && r.status === 200 ? r.json() : null; })
+      .then(function (doc) { return doc; }, function () { return null; })
+      .then(function (doc) {
+        if (dr.cur !== d || dr.liveTok !== tok) return;
+        var list = doc && Array.isArray(doc.posts) ? doc.posts.filter(function (p) { return p && Array.isArray(p.versions); }) : [];
+        dr.posts = { of: d, failed: !doc, list: list };
+        drPostDraw(d);
+      });
+  }
+
+  function drVersion() {
+    var p = dr.posts && dr.posts.list[dr.at];
+    if (!p) return null;
+    return p.versions.filter(function (v) { return v.plat === dr.plat; })[0] || p.versions[0] || null;
+  }
+  function drCard() {
+    var v = drVersion();
+    return v && typeof v.card === 'string' && CARD_KEY.test(v.card) ? v.card : null;
+  }
+  function drMediaUrl(d, m) {
+    var want = pvHere() + 'draft/' + encodeURIComponent(d.project) + '/' + d.id + '/media/';
+    return m && typeof m.url === 'string' && m.url.indexOf(want) === 0 && /^[0-9]{1,3}\/[0-9]{1,3}$/.test(m.url.slice(want.length)) ? m.url : null;
+  }
+
+  function drPostDraw(d) {
+    var list = dr.posts ? dr.posts.list : [], v = drVersion(), pick = $('#dwPick');
+    pick.textContent = '';
+    if (list.length > 1) {
+      var tabs = el('span', 'pv-seg pp-posts');
+      tabs.setAttribute('role', 'group');
+      tabs.setAttribute('aria-label', 'Post');
+      list.forEach(function (p, i) {
+        var b = pvBtn(null, null, pvText(p.label, 40) || 'Post ' + (i + 1));
+        b.setAttribute('aria-pressed', i === dr.at ? 'true' : 'false');
+        b.dataset.post = String(i);
+        b.addEventListener('click', function () { dr.at = i; dr.surf = null; drPostDraw(d); });
+        tabs.appendChild(b);
+      });
+      pick.appendChild(tabs);
+    }
+    var here = list[dr.at];
+    if (here && here.versions.some(function (x) { return PV_PLATS[x.plat]; })) {
+      var chan = el('span', 'pv-seg');
+      chan.setAttribute('role', 'group');
+      chan.setAttribute('aria-label', 'Channel');
+      here.versions.forEach(function (x) {
+        if (!PV_PLATS[x.plat]) return;
+        var b = pvBtn(null, null, PV_PLATS[x.plat].label);
+        b.setAttribute('aria-pressed', x === v ? 'true' : 'false');
+        b.dataset.plat = x.plat;
+        b.addEventListener('click', function () { dr.plat = x.plat; dr.surf = null; drPostDraw(d); });
+        chan.appendChild(b);
+      });
+      pick.appendChild(chan);
+    }
+    var good = v && PV_PLATS[v.plat];
+    var surf = good ? (dr.surf || (PV_SURFS[v.surf] ? v.surf : PV_PLATS[v.plat].surfs[0])) : 'feed45';
+    if (good) {
+      var seg = el('span', 'pv-seg');
+      seg.setAttribute('role', 'group');
+      seg.setAttribute('aria-label', 'How it shows');
+      ppSurfs(seg, v.plat, surf, v.media);
+      seg.addEventListener('click', function (e) {
+        var b = e.target.closest('button');
+        if (b && b.dataset.v) { dr.surf = b.dataset.v; drPostDraw(d); }
+      });
+      pick.appendChild(seg);
+    }
+    pick.hidden = !pick.childNodes.length;
+    var media = good && Array.isArray(v.media) ? v.media.map(function (m) {
+      return { url: drMediaUrl(d, m), video: !!(m && m.video), name: pvText(m && m.name, 200) };
+    }) : [];
+    var note = !dr.posts ? { head: 'Opening the post…' }
+      : dr.posts.failed || !list.length ? { head: 'This draft could not be read.', line: 'Ask Claude to open it again.' }
+        : !good ? { head: 'This post could not be read.', line: v ? pvText(v.problem, 400) : null }
+          : !media.length ? { head: 'No picture or video yet', line: pvText(v.problem, 400) } : null;
+    var text = good && typeof v.text === 'string' ? v.text : '';
+    dr.pp.draw({ id: d.id + '|' + dr.at + '|' + (v ? v.id : ''), plat: good ? v.plat : 'instagram', surf: surf, name: ppName(v),
+      caption: text, media: media, note: note, quiet: true });
+    var cur = dr.pp.current();
+    $('#dwBig').hidden = !(cur && cur.url && !cur.video);
+    drPostWords(good ? v : null, text);
+  }
+
+  function drPostWords(v, text) {
+    var box = $('#dwWords');
+    box.textContent = '';
+    box.hidden = !v;
+    if (!v) return;
+    var info = PV_PLATS[v.plat], part = window.MoxleyPostView.fold(text, window.MoxleyPostView.LIMIT[v.plat]), n = Array.from(text).length;
+    var copy = el('div', 'pp-copy');
+    copy.tabIndex = 0;
+    copy.appendChild(document.createTextNode(text ? part[0] : 'No words yet.'));
+    if (part[1]) add(copy, el('span', 'pp-fold', info.label + ' hides the rest behind “' + (v.plat === 'facebook' ? 'See more' : 'more') + '”'), document.createTextNode(part[1].replace(/^\s+/, '')));
+    add(box, el('div', 'pv-kick', info.caption), copy,
+      el('div', 'pp-src', n + (n === 1 ? ' character' : ' characters') + (v.when ? ' · ' + pvText(v.when, 80) : '')),
+      v.firstComment ? drInfoBox('First comment', pvText(v.firstComment, 3000)) : null,
+      v.problem ? el('div', 'pv-lock', pvText(v.problem, 400)) : null);
   }
 
   /* An email or text draft: its live preview when it answers, else the draft read only. */
@@ -3426,6 +3505,8 @@
     dr.box.classList.remove('on');
     dr.box.hidden = true;
     dr.box.classList.remove('dwpg');
+    if (dr.pp) { dr.pp.stop(); ss.views = ss.views.filter(function (v) { return v !== dr.pp; }); dr.pp = null; }
+    dr.posts = null;
     dr.cur = null;
     dr.pageKey = null;
     dr.liveUrl = null;
@@ -3651,6 +3732,8 @@
     if (v === 'jobs') v = 'construction';
     drAway();
     if (v === 'drafts') return drRoute(parts);
+    var wantCal = dr.wantCal;   /* one route only: "Open the calendar" in a draft */
+    dr.wantCal = false;
     setTimeout(drChip, 0);
     var a = addonById(v);
     $$('[data-home]').forEach(function (h) { h.href = '#' + homeView(); });
@@ -3686,7 +3769,7 @@
       drawBanner({ id: '', samples: [] }, false);
       drawSharedBar(sh);
       openFrame('shared|' + sh.entry.id + '|' + sh.module.id,
-        { name: sh.entry.name + ' · ' + sharedLabel(sh.module), page: sh.module.url + (dr.wantFiles ? '#files' : '') }, false, null, true);
+        { name: sh.entry.name + ' · ' + sharedLabel(sh.module), page: sh.module.url + (wantCal ? '#calendar' : dr.wantFiles ? '#files' : '') }, false, null, true);
       light('shared/' + sh.entry.id + '/' + sh.module.id);
     } else if (a && a.page) {
       showView('plugin');
@@ -3696,7 +3779,7 @@
       var fkey = a.entry ? 'own|' + a.entry + '|' + a.id : a.id + '|own';
       var keep = postKey && state.frameKey === fkey && state.framePage && $('#framewrap iframe');
       /* with a post asked for, the page opens on its calendar (#calendar), unless it is open */
-      if (!keep) openFrame(fkey, postKey ? pageOnCalendar(a) : (dr.wantFiles ? pageOnFiles(a) : a), false, null, true);
+      if (!keep) openFrame(fkey, postKey || wantCal ? pageOnCalendar(a) : (dr.wantFiles ? pageOnFiles(a) : a), false, null, true);
       light(a.id);
       if (postKey) { pvOpen(postKey, false); return; }
     } else if (a) {
@@ -3872,7 +3955,7 @@
       if (pv.open) pvClose();
       /* Esc leaves an open draft where it is (drafts-modal 2026-12-09) */
     });
-    window.addEventListener('resize', function () { if (pv.open) pvFit(); fitBar(); });
+    window.addEventListener('resize', function () { if (pv.open) { pv.view.fit(); pvFold(); } if (dr.pp && dr.cur && dr.cur.kind === 'post') dr.pp.fit(); fitBar(); });
     if (typeof ResizeObserver === 'function' && $('.topbar')) new ResizeObserver(fitBar).observe($('.topbar'));
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitBar);
 

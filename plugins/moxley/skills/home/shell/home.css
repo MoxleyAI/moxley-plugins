@@ -313,32 +313,9 @@ html[data-layout="top"] .pv-win{top:calc(var(--pv-top) + 12px)}
 
 .pv-body{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:20px;padding:14px 20px}
 .pv-left{min-width:0;min-height:0;display:flex;flex-direction:column;align-items:center}
-.pv-stage{flex:1;min-height:0;width:100%;display:flex;align-items:center;justify-content:center}
-.pv-shot{position:relative;overflow:hidden;border-radius:14px;background:var(--viewer-scrim);width:60%;aspect-ratio:4/5;
-  box-shadow:0 0 0 1px rgba(255,255,255,.16),0 0 0 5px rgba(4,8,15,.55),0 18px 44px -12px rgba(0,0,0,.6)}
-.pv-shot.reel{border-radius:26px}
-.pv-media{display:block;width:100%;height:100%;object-fit:cover}
-.pv-shot.wide .pv-media{object-fit:contain}
 .pv-empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:24px;
   text-align:center;font-size:13px;color:var(--pv-faint);background:repeating-linear-gradient(135deg,rgba(255,255,255,.03) 0 10px,transparent 10px 20px)}
 .pv-empty b{color:var(--pv-muted);font-weight:500;font-size:14px}
-.pv-ov{position:absolute;inset:0;pointer-events:none;color:#fff;font:12px/1.35 var(--ui);text-shadow:0 1px 3px rgba(0,0,0,.6)}
-.pv-ovt{position:absolute;top:12px;left:14px;font-weight:700;font-size:15px}
-.pv-cap{position:absolute;left:12px;right:46px;bottom:14px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.pv-cap i{font-style:normal;opacity:.7}
-.pv-bar{flex:none;width:320px;max-width:100%;margin-top:14px;padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.06);
-  border:1px solid rgba(255,255,255,.12);box-shadow:inset 0 1px 0 rgba(255,255,255,.10)}
-.pv-track{position:relative;height:18px;cursor:pointer;touch-action:none}
-.pv-track::before{content:"";position:absolute;left:0;right:0;top:6px;height:6px;border-radius:6px;background:rgba(255,255,255,.14)}
-.pv-fill{position:absolute;left:0;top:6px;height:6px;width:0;border-radius:6px;background:var(--pv-where);pointer-events:none}
-.pv-knob{position:absolute;left:0;top:50%;width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:50%;background:#fff;pointer-events:none;
-  box-shadow:0 1px 4px rgba(0,0,0,.4),0 0 0 3px rgba(165,194,255,.25)}
-.pv-barrow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:6px;font:400 10.5px/1 var(--label);color:var(--pv-faint)}
-.pv-btns{display:flex;align-items:center;gap:4px}
-.pv-txt{border:0;background:transparent;color:var(--pv-muted);font:500 12px/1 var(--ui);padding:5px 7px;border-radius:7px}
-.pv-txt:hover{background:rgba(255,255,255,.08);color:#fff}
-.pv-mcount{font:400 10.5px/1 var(--label);color:var(--pv-faint)}
-
 .pv-words{min-width:0;min-height:0;display:flex;flex-direction:column}
 .pv-text{flex:1;min-height:120px;margin-top:8px;padding:14px 15px;resize:none;border-radius:16px;background:rgba(4,8,15,.22);
   border:1px solid rgba(255,255,255,.10);box-shadow:inset 0 1px 0 rgba(255,255,255,.06);color:var(--pv-ink);font:13.5px/1.55 var(--ui);outline:none}
@@ -353,7 +330,153 @@ html[data-layout="top"] .pv-win{top:calc(var(--pv-top) + 12px)}
 .pv-sched{margin-top:6px;font-size:12px;color:var(--pv-faint)}
 .pv-place{font:400 10.5px/1.4 var(--label);color:var(--pv-faint);margin-top:4px;word-break:break-all}
 .pv-hint{flex:none;padding:10px 22px 14px;font-size:12px;color:var(--pv-faint);border-top:1px solid rgba(255,255,255,.08)}
-@media (max-width:860px){.pv-body{grid-template-columns:1fr;overflow:auto}.pv-left{min-height:60vh}.pv-top{flex-wrap:wrap}}
+
+/* ---------- the post preview (shell/post-view.js, ENG198, 2026-12-29) ----------
+   One preview in both windows: the calendar's post window and the drafts window. The choices and
+   the switcher sit above the post, never under it; the post takes the height that is left. The
+   type inside a post is sized from the post's own width (--w), so it scales as one piece. */
+.pp-top{flex:none;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 14px;padding:10px 20px;border-bottom:1px solid rgba(255,255,255,.08)}
+.pp-tools,.pp-pick,.pp-sw{flex:none;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;max-width:100%}
+/* its own boxes join the row, so a line under a button or the zone buttons can take a whole one */
+.pp-top .pp-tools,.pp-top .pp-pick{display:contents}
+.pp-top .pp-pick[hidden]{display:none}
+.pp-sw{width:100%;margin-bottom:10px}
+.pp-posts{flex-wrap:wrap}
+.pp-tog,.pp-do,.pp-zone{height:32px;padding:0 12px;border-radius:8px;font:500 12.5px/1 var(--ui);white-space:nowrap}
+.pp-tog,.pp-do{display:inline-flex;align-items:center;gap:7px;color:#e3ebff;background:linear-gradient(180deg,#22365a,#182a47);border:1px solid #3a5480;border-bottom-color:#2c4166;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 1px 2px rgba(0,0,0,.3),0 4px 10px -5px rgba(0,0,0,.55);transition:transform .12s}
+.pp-tog:hover,.pp-do:hover:not([aria-disabled="true"]){transform:translateY(-1px);border-color:#a5c2ff;color:#fff}
+.pp-tog[aria-pressed="true"]{background:rgba(165,194,255,.16);border-color:transparent;box-shadow:inset 0 -2px 0 #a5c2ff;color:#fff}
+.pp-do[aria-disabled="true"]{color:#8494ad;background:rgba(255,255,255,.04);border-color:rgba(255,255,255,.12);box-shadow:none;cursor:default}
+.pp-do .pp-art{width:14px;height:14px}
+.pp-calline{flex-basis:100%;text-align:center;margin-top:-4px;font-size:12px;line-height:1.45;color:var(--pv-muted)}
+.pp-zonerow{flex-basis:100%;display:flex;flex-wrap:wrap;justify-content:center;gap:4px}
+.pp-zone{height:28px;padding:0 10px;font-size:12px;border:1px solid rgba(255,255,255,.12);background:transparent;color:var(--pv-muted)}
+.pp-zone:hover{background:rgba(255,255,255,.06);color:#fff}
+.pp-zone[aria-pressed="true"]{background:rgba(165,194,255,.12);border-color:transparent;box-shadow:inset 0 -2px 0 #a5c2ff;color:#fff}
+.pp-sw .pv-ic:disabled{opacity:.35}
+.pp-thumbs{display:flex;flex-wrap:wrap;gap:6px}
+.pp-thumb{padding:0;width:30px;height:37px;border-radius:5px;border:2px solid transparent;background:#000 center/cover no-repeat;opacity:.6}
+.pp-thumb:hover{opacity:1}
+.pp-thumb[aria-pressed="true"]{border-color:#a5c2ff;opacity:1}
+.pp-time{font-size:12px;color:var(--pv-faint);font-variant-numeric:tabular-nums;white-space:nowrap}
+.pp-scrub{position:relative;width:min(340px,34vw);height:22px;cursor:pointer;touch-action:none;border-radius:6px}
+.pp-scrub::before,.pp-scrub i{content:"";position:absolute;left:0;right:0;top:8px;height:6px;border-radius:4px;background:rgba(255,255,255,.18)}
+.pp-scrub i{right:auto;width:0;background:#a5c2ff}
+.pp-art{width:1.7em;height:1.7em;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+
+.pp-stage{position:relative;flex:1;min-height:0;width:100%;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.pp-stage.scroll{overflow:auto;align-items:flex-start;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.25) transparent}
+.pp-none{position:relative;height:100%;max-width:100%;aspect-ratio:4/5;border-radius:14px;overflow:hidden;background:var(--viewer-scrim)}
+.pp-post,.pp-reel{flex:none;width:var(--w,320px);font:400 calc(var(--w,320px)/28)/1.4 var(--ui);text-align:left;letter-spacing:0}
+.pp-post{overflow:hidden;border-radius:14px;background:#fff;color:#1c1e21;box-shadow:0 20px 60px -20px #000}
+.pp-post.instagram,.pp-post.opened{background:#000;color:#fff}
+.pp-hd{display:flex;align-items:center;gap:.6em;height:3.5em;padding:0 .85em}
+.pp-av{flex:none;width:2.35em;height:2.35em;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#3a5480;color:#fff;font-weight:600}
+.pp-nm{min-width:0;font-weight:600;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pp-sub{font-size:.8em;font-weight:400;opacity:.65}
+.pp-more{margin-left:auto;font-weight:700;letter-spacing:.06em}
+.pp-view{position:relative;overflow:hidden;width:100%;background:#111;cursor:grab;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.pp-view:active{cursor:grabbing}
+.pp-track{display:flex;height:100%;transition:transform .34s cubic-bezier(.2,.8,.2,1)}
+.pp-track.drag{transition:none}
+.pp-slide{position:relative;flex:none;width:100%;height:100%;overflow:hidden}
+.pp-asset{position:absolute}
+.pp-media{display:block;width:100%;height:100%;object-fit:cover;pointer-events:none}
+.pp-chip{position:absolute;top:2.6%;right:3.2%;padding:.28em .75em;border-radius:99px;background:rgba(20,20,20,.72);color:#fff;font-size:.86em}
+.pp-arr{position:absolute;top:50%;width:2em;height:2em;margin-top:-1em;padding:0;border:0;border-radius:50%;background:rgba(255,255,255,.86);color:#111;font-size:1em;line-height:1;opacity:0;transition:opacity .15s}
+.pp-arr.l{left:2%}.pp-arr.r{right:2%}
+.pp-view:hover .pp-arr,.pp-arr:focus-visible{opacity:1}
+.pp-docbar{position:absolute;left:0;right:0;bottom:0;height:10%;display:flex;align-items:center;padding:0 1em;background:rgba(0,0,0,.72);color:#fff;font-size:.86em;pointer-events:none}
+.pp-ic{position:relative;display:flex;align-items:center;gap:.8em;height:2.9em;padding:0 .85em}
+.pp-ic span{display:flex}.pp-ic span:nth-child(4){margin-left:auto}
+.pp-dots{position:absolute;left:0;right:0;top:0;bottom:0;display:flex;align-items:center;justify-content:center;gap:.32em;pointer-events:none}
+.pp-dots i{width:.42em;height:.42em;border-radius:50%;background:#555}.pp-dots i.on{background:#3897f0}
+.pp-cut{padding:0 .85em .8em;line-height:1.35;overflow-wrap:anywhere}
+.pp-dim{opacity:.6}
+.pp-bar{display:flex;justify-content:space-around;padding:.7em .4em;color:#65676b;font-size:.92em}
+.pp-bar span{display:flex;align-items:center;gap:.4em}.pp-bar b{font-weight:600}
+.pp-grid{position:relative;width:100%;background:#fff}
+.pp-cell{position:absolute;padding:1px;border:0;background:#fff}
+.pp-cell img{display:block;width:100%;height:100%;object-fit:cover}
+.pp-cell span{position:absolute;inset:1px;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.45);color:#fff;font-size:2em}
+.pp-reel{position:relative;aspect-ratio:9/16;border-radius:calc(var(--w,320px)/16);overflow:hidden;background:#000;color:#fff;font-size:calc(var(--w,320px)/24.5);cursor:pointer;box-shadow:0 20px 60px -20px #000}
+.pp-reelview{position:absolute;inset:0;overflow:hidden}
+.pp-chrome{position:absolute;inset:0;pointer-events:none;text-shadow:0 1px 3px rgba(0,0,0,.55);background:linear-gradient(rgba(0,0,0,.4),transparent 14%,transparent 74%,rgba(0,0,0,.55))}
+.pp-rt{position:absolute;top:3.5%;left:5%;font-weight:700;font-size:1.3em}
+.pp-rail{position:absolute;left:89.26%;width:7.78%;bottom:17%;display:flex;flex-direction:column;align-items:center;gap:1.15em}
+.pp-rail span{display:flex;filter:drop-shadow(0 1px 2px rgba(0,0,0,.5))}
+.pp-meta{position:absolute;left:3.7%;right:18%;top:83.7%}
+.pp-u{display:flex;align-items:center;gap:.5em}.pp-u .pp-av{width:2em;height:2em}
+.pp-u b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pp-fl{padding:.05em .55em;border:1px solid rgba(255,255,255,.8);border-radius:6px;font-size:.85em}
+.pp-cut.two{padding:.2em 0 .1em;font-size:.92em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.pp-aud{font-size:.8em;opacity:.85}
+.pp-big{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none}
+.pp-big b{width:4.4em;height:4.4em;border-radius:50%;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.5)}
+.pp-big b::after{content:"";margin-left:.35em;border-left:1.5em solid #fff;border-top:.95em solid transparent;border-bottom:.95em solid transparent}
+
+/* the whole phone screen: laid out at its own 393 points, then scaled to its true width. The
+   shadow ring is the phone's edge: the body is 71.6 mm wide, the screen 65.1. */
+.pp-wrap{position:relative;flex:none;margin:auto;padding:0}
+.pp-stage.scroll .pp-wrap{margin:22px auto}
+.pp-phone{--w:393px;position:absolute;left:0;top:0;width:393px;height:852px;transform-origin:0 0;overflow:hidden;border-radius:55px;background:#fff;color:#1c1e21;
+  display:flex;flex-direction:column;box-shadow:0 0 0 19px #14181f,0 0 0 20px #4b566b,0 40px 90px -10px #000;font:400 14px/1.4 var(--ui)}
+.pp-phone.instagram,.pp-phone.reel{background:#000;color:#fff}
+.pp-phone .pp-post{border-radius:0;box-shadow:none}
+.pp-phone.alone{background:#000;color:#fff}.pp-phone.alone .pp-feed{display:flex;align-items:center}.pp-phone.alone .pp-tabs{visibility:hidden}
+.pp-status{flex:none;height:54px;display:flex;align-items:center;justify-content:space-between;padding:6px 34px 0 48px;font-size:16px}
+.pp-status b{font-weight:600}
+.pp-status i{position:absolute;left:50%;top:11px;width:124px;height:36px;margin-left:-62px;border-radius:20px;background:#000}
+.pp-status span{font-size:14px;font-weight:600}
+.pp-app{flex:none;height:44px;display:flex;align-items:center;padding:0 16px;font-size:21px}
+.pp-app b{font-weight:700;letter-spacing:-.02em}
+.pp-feed{flex:1;min-height:0;overflow:hidden}
+.pp-tabs{flex:none;height:80px;display:flex;justify-content:space-around;padding:12px 14px 0;border-top:1px solid rgba(128,128,128,.3);background:inherit}
+.pp-tabs .pp-art{width:25px;height:25px}
+.pp-phone.reel .pp-reel{position:absolute;inset:0;width:393px;height:852px;aspect-ratio:auto;border-radius:0;box-shadow:none;font-size:16px}
+.pp-phone.reel .pp-status{position:relative;z-index:2;pointer-events:none}
+.pp-phone.reel .pp-tabs{position:absolute;left:0;right:0;bottom:0;z-index:2;background:rgba(0,0,0,.35);border:0;pointer-events:none}
+/* the name and the words start 713 points down and the buttons end 147 above the bottom: the
+   measured places (y1607 and y1590 of 1920) on a screen 852 points high */
+.pp-phone.reel .pp-rt{top:62px}.pp-phone.reel .pp-rail{bottom:147px}.pp-phone.reel .pp-meta{top:713px}
+.pp-phone.reel .pp-aud{display:none}.pp-phone.reel .pp-cut.two{-webkit-line-clamp:1;padding-top:2px}.pp-phone.reel .pp-u .pp-av{width:28px;height:28px}
+
+/* the check with a bank card */
+.pp-check{margin:auto;padding:8px 14px;max-width:100%;text-align:center;font-size:13px;color:var(--pv-muted)}
+.pp-check>b{display:block;font-weight:600;font-size:16px;color:var(--pv-ink)}
+.pp-check p{max-width:46ch;margin:6px auto 14px}
+.pp-card{box-sizing:border-box;margin:0 auto 14px;border:1.5px dashed #a5c2ff;border-radius:3.7%/5.9%;display:flex;align-items:center;justify-content:center;color:var(--pv-faint);background:rgba(165,194,255,.06)}
+.pp-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;margin-bottom:10px}
+.pp-row input{width:min(300px,50vw);accent-color:#a5c2ff}
+
+/* safe zones, drawn on the picture itself so every crop carries them */
+.pp-safe{position:absolute;inset:0;pointer-events:none}
+.pp-safe i{position:absolute;box-sizing:border-box}
+.pp-safe .cut{background:rgba(255,92,60,.36)}
+.pp-safe .over{background:rgba(255,92,60,.30);border:1.5px solid rgba(255,140,110,.95)}
+.pp-safe .ok{border:2px solid #7dffb0}
+.pp-safe .line{border-top:2px dashed #ffe08a}
+
+/* the right column: the key, then the words with the line where the rest is hidden */
+.pp-keybox{flex:none;display:flex;flex-direction:column;gap:12px;margin-bottom:14px}
+.pp-k{display:flex;gap:8px;align-items:flex-start;margin-top:7px;font-size:12.5px;color:var(--pv-muted)}
+.pp-k i{flex:none;width:14px;height:14px;margin-top:3px;border-radius:3px}
+.pp-k .cut{background:rgba(255,92,60,.6)}.pp-k .ok{border:2px solid #7dffb0}.pp-k .over{background:rgba(255,92,60,.3);border:1.5px solid rgba(255,140,110,.95)}
+.pp-k .line{height:0;margin-top:9px;border-radius:0;border-top:2px dashed #ffe08a}
+.pp-note,.pp-src{font-size:12px;line-height:1.5;color:var(--pv-muted)}
+.pp-src{margin-top:8px;color:var(--pv-faint)}.pp-src b{font-weight:600;color:var(--pv-muted)}
+.pp-link{padding:0;border:0;background:none;color:#a5c2ff;font:500 12px/1.5 var(--ui);text-decoration:underline;text-underline-offset:2px}
+.pp-textbox{position:relative;flex:1;min-height:140px;display:flex;margin-top:8px}
+.pp-textbox .pv-text{width:100%;margin-top:0}
+.pp-foldline{position:absolute;left:1px;right:1px;border-top:2px dashed #e9c58f;pointer-events:none}
+.pp-copy{margin-top:8px;padding:13px 14px;border-radius:14px;border:1px solid rgba(255,255,255,.10);background:rgba(4,8,15,.22);font-size:13.5px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
+.pp-fold{display:block;margin:8px 0;padding-top:3px;border-top:2px dashed #e9c58f;color:#e9c58f;font-size:11.5px;white-space:normal}
+.pv-words{overflow:auto;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.25) transparent}
+/* the post window measures itself, as the drafts window does: the pane can be wide while it is not */
+#pv .pv-win{container-type:inline-size}
+@container (max-width:860px){#pv .pv-body{grid-template-columns:1fr;grid-template-rows:minmax(max(calc(100% - 64px),420px),1fr) max-content;overflow:auto}
+  #pv .pv-words{overflow:visible}#pv .pp-textbox{min-height:240px}}
 
 /* Drafts waiting for approval (draft-previewer 2026-12-08) */
 .nl .drn{margin-left:auto;min-width:19px;height:18px;padding:0 6px;border-radius:999px;font:600 10.5px/18px var(--ui);font-style:normal;text-align:center;
@@ -481,6 +604,15 @@ html[data-mode="light"] .dwchip b{color:#4d7a12}
 @media (max-width:1100px){#dw:has(.dwmedia) .pv-win{left:18px}}
 @container (max-width:840px){#dw .dwbody{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto}#dw .dwinfo{max-height:30vh}}
 
+/* drafts-small-player 2026-12-29 (ENG197): in a narrow window the info boxes sit under the picture
+   or video, and they took up to 30% of the pane's height before the player got any. A tall phone
+   video (9:16) kept about 115 pixels of height and showed 65 wide in a pane 710 by 640. A picture
+   or video now takes the window's height, less 64 pixels so the first info box shows under it,
+   and never under 200 pixels. The window scrolls down to the info boxes, which no longer scroll
+   on their own. */
+@container (max-width:840px){#dw:has(.dwmedia) .dwbody{grid-template-rows:minmax(max(calc(100% - 64px),200px),1fr) max-content;overflow:auto}
+  #dw:has(.dwmedia) .dwinfo{max-height:none;overflow:visible}}
+
 /* drafts-buttons 2026-12-11: nothing clickable in the drafts window is pill-shaped (app-v1.md § 5.1).
    Done is an action button: navy fill, blue border, blue check, radius 8px. The window is always dark,
    so the dark action values are written here, not the light-mode tokens. The ‹ › – ✕ controls are
@@ -597,7 +729,7 @@ html[data-mode="dark"] .sell .go{background:linear-gradient(#15233c,#15233c) pad
 .zv-hint{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);max-width:calc(100% - 28px);padding:6px 12px;border-radius:8px;
   font-size:12px;color:#9aa9c3;background:rgba(21,35,60,.8);pointer-events:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .zv.page .zv-hint{display:none}
-.pv-media.zoomable,.dwmedia.zoomable{cursor:zoom-in}
+.dwmedia.zoomable{cursor:zoom-in}
 
 /* ---------- What you can click (app-v1.md section 5.3, ENG129, 2026-12-20) ----------
    Do: buttons and small controls are raised (solid fill, lit top edge, darker bottom edge, soft
@@ -650,3 +782,11 @@ html[data-mode="light"]{--btn-raise-bg:linear-gradient(180deg,#ffffff,#f3f6fb);-
 /* The floating "drafts waiting" chip is a button: raised. */
 .dwchip{background:linear-gradient(180deg,#22365a,#182a47);border-bottom-color:#2c4166;box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 1px 2px rgba(0,0,0,.35),0 10px 24px -8px rgba(0,0,0,.6)}
 html[data-mode="light"] .dwchip{background:linear-gradient(180deg,#ffffff,#f3f6fb);border-bottom-color:#b3bfd3;box-shadow:inset 0 1px 0 #fff,0 1px 2px rgba(11,20,37,.10),0 8px 18px -8px rgba(11,20,37,.35)}
+
+/* a post draft in the drafts window (ENG198): the calendar window's preview, the words beside it */
+#dw.dwpost .dwbody{grid-template-columns:minmax(0,1fr) 330px}
+#dw.dwpost .dwstage{gap:0;justify-content:flex-start}
+#dw.dwpost .pp-keybox{margin-bottom:0}
+#dw.dwpost .dwinfo{scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.25) transparent}
+@container (max-width:860px){#dw.dwpost .dwbody{grid-template-columns:1fr;grid-template-rows:minmax(max(calc(100% - 64px),420px),1fr) max-content;overflow:auto}
+  #dw.dwpost .dwinfo{max-height:none;overflow:visible}}
