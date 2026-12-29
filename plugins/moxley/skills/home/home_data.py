@@ -88,6 +88,8 @@ The JSON document (dates are YYYY-MM-DD, times are local YYYY-MM-DDTHH:MM:SS):
                   add-on has one),
       "dashboard": null or {"file": the page file's own name}: the project's own dashboard page,
                  from the manifest entry's `dashboard:` line (see below), never a path,
+      "dashboard_build": bool, true when the entry also names a script that writes that page and
+                 the line passes every check (`dashboard_build:`, see below),
       "brief": null or {"file": "brief.md", "purpose", "does", "not_for", "rule"}: each the first
                line of that part of brief.md, or null when it is empty or "not decided yet",
       "continuity": null or {
@@ -168,6 +170,17 @@ home_pages file with the project's folder in place of the business folder, so th
 sits inside its own project. The home shows it at #project/<name> in place of the default
 dashboard; a line that fails a check is no page, silently, and the default shows. The server
 finds the file again on every request with dashboard_checked.
+
+Beside that line the entry may hold
+
+    dashboard_build: outputs/sales-home/build_dashboard.py
+
+the path of the one script that writes the page, relative to the same folder. It passes the same
+checks as the page with .py in place of .html, so the script always sits inside its own project.
+It counts only beside a `dashboard:` line that counts; anything else is no script, silently, and
+the page shows as it is. This file never runs it: the server does, only after the person allowed
+that script on this computer (home_serve.py), and finds it again each time with
+dashboard_build_checked.
 
 Folders shared with this person: the only reading outside the business folder (and the
 home folder's own Claude files above). The HQ manifest may hold a top-level block
@@ -723,15 +736,16 @@ def home_page_file(business, value):
     return found[0] if found else None
 
 
-def _page_file_stat(business, value):
-    """(real path, its stat) of the page file VALUE names, or None when it fails any check."""
+def _page_file_stat(business, value, ext='.html'):
+    """(real path, its stat) of the file VALUE names, a page unless EXT names another ending, or
+    None when it fails any check."""
     if not isinstance(value, str) or not value or '\x00' in value or not business:
         return None
     v = value.strip()
     if not v or v[0] in '/\\' or re.match(r'^[A-Za-z]:', v) or os.path.isabs(v):
         return None
     parts = v.replace('\\', '/').split('/')
-    if not all(_part_ok(p) for p in parts) or not parts[-1].lower().endswith('.html'):
+    if not all(_part_ok(p) for p in parts) or not parts[-1].lower().endswith(ext):
         return None
     try:
         root = os.path.realpath(os.path.abspath(business))
@@ -744,7 +758,7 @@ def _page_file_stat(business, value):
     if not all(_part_ok(p) for p in rel):
         return None
     name = rel[-1]
-    if not name.lower().endswith('.html') or ':' in name or '\\' in name:
+    if not name.lower().endswith(ext) or ':' in name or '\\' in name:
         return None
     try:
         st = os.stat(target)
@@ -807,18 +821,36 @@ def listed_projects(business, manifest, rows):
     return out
 
 
-def dashboard_checked(folder, project_id):
-    """(real path, its stat) of the dashboard page the manifest's entry for the project with page id
-    PROJECT_ID names, or None. Reads the manifest fresh and runs every check again; reads nothing
-    else."""
+def dashboard_lines(folder, project_id):
+    """(project folder, its `dashboard:` line, its `dashboard_build:` line or None) as the manifest
+    has them now for the project with page id PROJECT_ID, neither line checked yet, or None when
+    there is no such project or it has no `dashboard:` line."""
     layout, business, hq, _clash = find_layout(_real(folder))
     manifest = data_paths(layout, hq)['manifest']
     _name, rows, text = read_manifest(manifest)
     pages = project_fields(text, 'dashboard', lower=False)
     for name, path in listed_projects(business, manifest, rows):
         if name in pages and page_id(path) == project_id:
-            return _page_file_stat(path, pages[name])
+            return path, pages[name], project_fields(text, 'dashboard_build', lower=False).get(name)
     return None
+
+
+def dashboard_checked(folder, project_id):
+    """(real path, its stat) of the dashboard page the manifest's entry for the project with page id
+    PROJECT_ID names, or None. Reads the manifest fresh and runs every check again; reads nothing
+    else."""
+    lines = dashboard_lines(folder, project_id)
+    return _page_file_stat(lines[0], lines[1]) if lines else None
+
+
+def dashboard_build_checked(folder, project_id):
+    """(real path, its stat) of the script that writes that project's dashboard page, or None: no
+    `dashboard_build:` line, one that fails a check, or no `dashboard:` page beside it. Reads the
+    manifest fresh and runs every check again, like dashboard_checked. Runs nothing."""
+    lines = dashboard_lines(folder, project_id)
+    if not lines or not lines[2] or not _page_file_stat(lines[0], lines[1]):
+        return None
+    return _page_file_stat(lines[0], lines[2], '.py')
 
 
 def read_page_file(path, checked, limit=None):
@@ -2072,6 +2104,7 @@ def read_home(folder, addons_file=None, now=None, job_seconds=JOB_SCAN_SECONDS):
     if not name or name == STARTER_NAME:
         name, name_source = os.path.basename(business.rstrip(os.sep)) or business, 'folder'
     dash_lines = project_fields(_text, 'dashboard', lower=False)
+    build_lines = project_fields(_text, 'dashboard_build', lower=False)
 
     projects = []
     for pname, path in listed_projects(business, dp['manifest'], projects_raw):
@@ -2081,7 +2114,9 @@ def read_home(folder, addons_file=None, now=None, job_seconds=JOB_SCAN_SECONDS):
                          'shown': shown_name(pname), 'starter': is_starter(pname),
                          'makes_projects': bool(starters()) and pname == starters().CHIEF,
                          'label': labels.get(pname), 'home_tab': None,
-                         'dashboard': {'file': os.path.basename(page[0])} if page else None})
+                         'dashboard': {'file': os.path.basename(page[0])} if page else None,
+                         'dashboard_build': bool(page and pname in build_lines
+                                                 and _page_file_stat(path, build_lines[pname], '.py'))})
 
     info, lists, reg = task_lists(dp['manifest'], dp['task_list'])
     by, total, untracked = tasks_by_project([p['name'] for p in projects], lists, reg)

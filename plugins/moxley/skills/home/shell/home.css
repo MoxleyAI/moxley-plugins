@@ -227,6 +227,10 @@ html[data-layout="top"] .framewrap{height:calc(100vh - 72px);margin-top:12px}
 .fsexit[hidden]{display:none}
 .prebar.on>svg{display:none}
 .prebar .seg{max-width:100%}
+/* above a project's own dashboard: the question before its script first runs, or one line (2026-12-29) */
+.dashbar code{font:12px/1.5 var(--label);color:var(--app-ink);overflow-wrap:anywhere}
+.dashbar .btn:disabled,.dashbar .ghost:disabled{opacity:.55}
+.dashbar.note{padding:8px 14px;box-shadow:none;border-color:var(--app-rule)}
 .prebar .seg button{height:30px;padding:0 13px;font-size:12.5px;white-space:nowrap}
 html[data-layout="side"] .prebar{margin-top:12px}
 

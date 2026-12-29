@@ -38,7 +38,9 @@ What it answers, and nothing else:
                              the one page file a project's own entry in the manifest names on its
                              `dashboard:` line, and no other file: relative to that project's
                              folder, found and checked again on every request like the page route,
-                             under the same PAGE_CSP, and refused the same way
+                             under the same PAGE_CSP, and refused the same way. Read only, and it
+                             runs nothing: the page is rebuilt by dash-build below, a request of its
+                             own
   /h/<id>/linked/<entry id>/<add-on id>/<file name>
                              the one page file a `linked_folders:` entry of the same manifest
                              names for that add-on, inside the folder the entry names, which may
@@ -184,11 +186,33 @@ Three more actions write, and they take POST only (GET and HEAD answer 405):
                              draft not on that list is 404, one no longer waiting is 409. The body
                              is empty. Never deletes a record, never touches its group
 
-All three answer only a request the browser marks same-origin, from the Origin
+Two more take POST only, with an empty body, for a project whose entry names the script that writes
+its own dashboard page (`dashboard_build:`, dashboard-rebuild-on-open 2026-12-29). The script is
+found and checked again on every request (home_data.dashboard_build_checked):
+
+  /h/<id>/dash-allow/<project id>?k=<key>&script=<the script the person was shown>
+                             the person's yes to running that one script on this computer. Saves its
+                             real path in ~/.merlin/home/dash-allow.json, never in the business
+                             folder, so a folder that came from someone else cannot allow itself.
+                             Answers {"result": "ok"}; {"result": "needs_allow", "script"} and saves
+                             nothing when the line names another script by now; {"result": "no_build"}
+  /h/<id>/dash-build/<project id>?k=<key>
+                             runs that script, so the page is fresh, and answers {"result": "ok"},
+                             {"result": "failed", "page_time": <when the page still shown was
+                             written>, "note": <the last lines the script printed>},
+                             {"result": "needs_allow", "script": <its path in the project>} with
+                             nothing run, or {"result": "no_build"}. The script runs with the
+                             server's own Python (-I -B -X utf8), no arguments, no shell, no input, in its
+                             own folder, for at most DASH_WAIT seconds, then it is stopped. One run
+                             at a time per project, and within DASH_AGAIN seconds of a finished run
+                             the same answer is given again with no second run. When a run fails, or
+                             leaves no page the home can show, the page file is put back as it was
+
+All five answer only a request the browser marks same-origin, from the Origin
 http://127.0.0.1:<this port>, with the right key and a Content-Type of text/plain;charset=utf-8,
 all checked before the body is read.
 
-Each action answers 204 when it worked; the three writes answer 200 with JSON. Each carries a key of its own: HMAC-SHA256 of the
+Each action answers 204 when it worked; the five that take POST answer 200 with JSON. Each carries a key of its own: HMAC-SHA256 of the
 action's label and the folder id with this computer's home secret. The proof /__merlin
 hands out is a different HMAC, over a first line no key and no folder id can start with, and
 the secret itself is never sent. A page on another website
@@ -207,7 +231,9 @@ page's /h/<id>/linked/<entry id>/<add-on id>/<file name> address instead, and "e
 the entry id, so the home can fetch that entry's photos for it. Without one, "entry" is absent.
 
 data.json also carries "dashboards": {<project id>: its /h/<id>/dash/<project id>/<file name>
-address} for each project whose `dashboard:` line names a page that passes every check.
+address} for each project whose `dashboard:` line names a page that passes every check, and
+"dashboard_builds": {<project id>: {"build": <its dash-build address>, "allow": <its dash-allow
+address>}} for each of those whose `dashboard_build:` line counts too.
 
 data.json also carries "linked": one {"id", "name", "via", "modules": [{"id": <add-on id>, "url":
 <its /h/<id>/linked/ address>}], "field_app": [{"n", "name"}]} per `linked_folders:` entry that
@@ -237,14 +263,15 @@ in the plugin's own folder, the argument "{business_folder}" replaced by the reg
 address or none, is kept for 30 seconds per folder and add-on.
 
 Its own files live in ~/.merlin/home/ only: the secret (secret), the registered folders
-(folders.json), the running server (server.json), the two settings (settings.json) and a log
-(home.log) holding fixed codes, numbers and versions, never a path, a folder name or an id.
+(folders.json), the running server (server.json), the two settings (settings.json), the dashboard
+scripts this person allowed (dash-allow.json) and a log (home.log) holding fixed codes, numbers and versions, never a path, a folder name or an id.
 In a business folder it writes only through the three keyed POST routes above: a post's words
 file and its .bak beside it, the two new files of a started draft, and the status of one draft
-record. Nothing else, ever.
+record. Nothing else, ever. A dashboard script the person allowed writes its own page there, and
+when it fails the server puts that one page file back as it was before the run.
 
 It listens on 127.0.0.1, refuses any Host other than the literal 127.0.0.1 (localhost
-included), answers GET and HEAD only (POST only on the three write routes), never lists a folder
+included), answers GET and HEAD only (POST only on the five routes above), never lists a folder
 to the caller, never follows a path or a link out of where it may serve from, and never serves
 or writes a dot file or CLAUDE.md. It stops by itself after
 8 hours without a request. The hook's /__merlin probe is not counted as a request.
@@ -272,6 +299,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import socket
 import subprocess
 import sys
@@ -308,6 +336,10 @@ POST_ACTIONS = {ACT_POST_WORDS: "action:post-words", ACT_POST_CREATE: "action:po
                 ACT_DRAFT_DONE: "action:draft-done"}
 POST_ACTION_NAMES = {ACT_POST_WORDS: "post_words", ACT_POST_CREATE: "post_create",
                      ACT_DRAFT_DONE: "draft_done"}
+# The two requests about a project's own dashboard, POST only, each followed by a project id.
+ACT_DASH_ALLOW = "dash-allow"
+ACT_DASH_BUILD = "dash-build"
+DASH_ACTIONS = {ACT_DASH_ALLOW: "action:dash-allow", ACT_DASH_BUILD: "action:dash-build"}
 CARD_KEY = re.compile(r"\A[0-9]{4}-[0-9]{2}-[0-9]{2}-[a-z]{2,4}-[0-9]{1,2}\Z")
 POST_ID = re.compile(r"\A[a-z0-9][a-z0-9-]{0,159}\Z")
 POST_BODY_MAX = 32 * 1024
@@ -328,6 +360,10 @@ BUSINESS_ARG = "{business_folder}"
 CARD_FILE = ("home", "card.json")   # an add-on's card file, inside its own install folder
 CARD_BYTES = 1024 * 1024           # the most a card command may print
 CARD_MAX = 200                     # projects taken from one card
+DASH_WAIT = 5.0       # seconds a dashboard's script may run
+DASH_AGAIN = 10.0     # seconds after a finished run in which it is not run again
+DASH_TAIL = 4096      # bytes kept of what it prints, the last ones
+DASH_NOTE = 5         # lines of those given when it failed
 NO_WINDOW = 0x08000000                     # Windows: start with no console window
 
 TYPES = {
@@ -613,7 +649,7 @@ def action_key(secret, action, fid):
     """The key one action carries for one folder: 32 hex characters of HMAC-SHA256 over the
     action's label and the folder id. A probe's proof is made over a different first line, so
     it is never a key."""
-    label = ACTIONS.get(action) or POST_ACTIONS.get(action)
+    label = ACTIONS.get(action) or POST_ACTIONS.get(action) or DASH_ACTIONS.get(action)
     if not label or not secret or not fid:
         return ""
     return hmac.new(secret, ("%s:%s" % (label, fid)).encode("ascii"), hashlib.sha256).hexdigest()[:32]
@@ -1506,6 +1542,138 @@ class BridgeCache:
             return value
 
 
+# ---------------------------------------------------------------- a dashboard's own script
+
+def allowed_scripts():
+    """The real paths of the dashboard scripts this person allowed on this computer."""
+    data = read_json(state_file("dash-allow.json"))
+    rows = data.get("scripts") if isinstance(data, dict) else None
+    return [p for p in rows if isinstance(p, str)] if isinstance(rows, list) else []
+
+
+def script_allowed(path):
+    return any(same_path(p, path) for p in allowed_scripts())
+
+
+def allow_script(path):
+    """Record the person's yes to one script, by its real path. Raises OSError when not saved."""
+    ensure_state_dir()
+    with FileLock(state_file("dash-allow.lock")):
+        rows = allowed_scripts()
+        if not any(same_path(p, path) for p in rows):
+            body = json.dumps({"schema": 1, "scripts": sorted(rows + [path])}, indent=1)
+            write_whole(state_file("dash-allow.json"), body.encode("utf-8"))
+
+
+def end_script(proc):
+    """Stop a script that ran too long, on a Mac with every program it started."""
+    try:
+        if os.name != "nt":
+            os.killpg(proc.pid, signal.SIGKILL)
+        else:
+            proc.kill()
+    except OSError:
+        pass
+    try:
+        proc.wait(1)
+    except (subprocess.TimeoutExpired, OSError):
+        pass
+
+
+def run_script(path):
+    """(True when the script at PATH ended by itself with no error within DASH_WAIT seconds, the
+    last lines it printed). UTF-8 throughout (-X utf8), because -I leaves out the variables that ask
+    for it, and on Windows a printed name would else stop the script. It gets no arguments, no input and no shell, in its own folder. What it
+    prints is read as it comes and only the end is kept, so it can neither fill memory nor stall."""
+    kw = child_kw()
+    if os.name != "nt":
+        kw["start_new_session"] = True   # its own group, so end_script reaches what it started
+    try:
+        proc = subprocess.Popen([sys.executable, "-I", "-B", "-X", "utf8", path], cwd=os.path.dirname(path), env=child_env(),
+                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, **kw)
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return False, ""
+    box = [b""]
+
+    def read():
+        try:
+            while True:
+                chunk = proc.stdout.read1(65536)
+                if not chunk:
+                    return
+                box[0] = (box[0] + chunk)[-DASH_TAIL:]
+        except (OSError, ValueError):
+            pass
+
+    t = threading.Thread(target=read)
+    t.daemon = True
+    t.start()
+    try:
+        code = proc.wait(DASH_WAIT)
+    except subprocess.TimeoutExpired:
+        code = None
+        end_script(proc)
+    t.join(0.5)
+    if not t.is_alive():   # else a program it left running holds the pipe: see run_command
+        try:
+            proc.stdout.close()
+        except OSError:
+            pass
+    lines = [ln.rstrip() for ln in box[0].decode("utf-8", "replace").splitlines() if ln.strip()]
+    if code is None:
+        lines.append("stopped after %d seconds" % DASH_WAIT)
+    return code == 0, "\n".join(lines[-DASH_NOTE:])
+
+
+def put_back(path, body, st):
+    """Write a dashboard page back as it was before a failed run: its bytes, its permission bits and
+    its saved time. A new file beside it, then a replace, so a link put in its place is replaced and
+    never followed."""
+    try:
+        write_whole(path, body)
+        os.chmod(path, st.st_mode & 0o777)
+        os.utime(path, ns=(st.st_atime_ns, st.st_mtime_ns))
+    except OSError:
+        pass
+
+
+class DashRuns:
+    """The runs of the projects' dashboard scripts: one at a time per project, and none within
+    DASH_AGAIN seconds of a finished one."""
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.turns = {}   # project id: the lock a request about it holds
+        self.last = {}    # project id: (when it ended, script, answer)
+
+    def turn(self, pid):
+        with self.lock:
+            return self.turns.setdefault(pid, threading.Lock())
+
+    def build(self, business, pid, script, run):
+        """Run the script and say how it went. The caller holds turn(pid). A failed run, or one that
+        leaves no page the home can show, never costs the person the page they had: put_back."""
+        last = self.last.get(pid)
+        if last and last[1] == script and time.monotonic() - last[0] < DASH_AGAIN:
+            return last[2]
+        hd = home_data()
+        page = hd.dashboard_checked(business, pid)
+        body = hd.read_page_file(page[0], page[1]) if page else None
+        if body is None:
+            return {"result": "no_build"}
+        ok, note = run(script)
+        after = hd.dashboard_checked(business, pid)
+        if ok and after and after[1].st_size:
+            answer = {"result": "ok"}
+        else:
+            if not after or hd.read_page_file(after[0], after[1]) != body:
+                put_back(page[0], body, page[1])
+            answer = {"result": "failed", "note": note, "page_time":
+                      datetime.fromtimestamp(page[1].st_mtime).strftime("%Y-%m-%dT%H:%M:%S")}
+        self.last[pid] = (time.monotonic(), script, answer)
+        return answer
+
+
 def sample_address(fid, addon_id, definition, samples_root):
     """The address of an add-on's sample page, when that file exists under
     samples/<add-on id>/, else None."""
@@ -1659,7 +1827,8 @@ class Handler(BaseHTTPRequestHandler):
     do_PUT = do_DELETE = do_PATCH = do_OPTIONS = do_TRACE = do_CONNECT = not_allowed
 
     def do_POST(self):
-        """Only the three keyed writes take a POST; every other address answers as before."""
+        """Only the three keyed writes and the two dashboard requests take a POST; every other
+        address answers as before."""
         self.server.touch()
         try:
             self.post_write()
@@ -1712,6 +1881,8 @@ class Handler(BaseHTTPRequestHandler):
         if len(parts) == 1 and parts[0] in ACTIONS:
             return self.action(parts[0], fid, business)
         if len(parts) == 1 and parts[0] in POST_ACTIONS:
+            return self.answer(405, b"method not allowed\n", extra={"Allow": "POST"})
+        if len(parts) == 2 and parts[0] in DASH_ACTIONS:
             return self.answer(405, b"method not allowed\n", extra={"Allow": "POST"})
         if parts[0] == "post":
             return self.post_read(parts, fid, business)
@@ -2065,14 +2236,16 @@ class Handler(BaseHTTPRequestHandler):
     def post_write(self):
         """POST /h/<id>/__post-words?k=<key>&card=<card key>&post=<post id>&base=<sha256> and
         POST /h/<id>/__post-create?k=<key>&card=<card key>&plat=<platform>&when=<text> and
-        POST /h/<id>/__draft-done?k=<key>&project=<project name>&draft=<draft id>. Every
+        POST /h/<id>/__draft-done?k=<key>&project=<project name>&draft=<draft id> and
+        POST /h/<id>/dash-allow/<project id> and /dash-build/<project id> (dash_request). Every
         check of the request runs before its body is read, and home_posts runs every check of
         the files before it writes. Any other POST answers 405, as it always has."""
         if not self.host_ok():
             return self.refuse(403, "forbidden")
         raw = self.path.split("?", 1)[0].split("#", 1)[0]
         segs = raw.split("/")
-        if len(segs) != 4 or segs[0] != "" or segs[1] != "h" or segs[3] not in POST_ACTIONS:
+        pid = segs.pop() if len(segs) == 5 and segs[3] in DASH_ACTIONS and ENTRY_ID.match(segs[4]) else None
+        if len(segs) != 4 or segs[0] != "" or segs[1] != "h" or segs[3] not in (DASH_ACTIONS if pid else POST_ACTIONS):
             return self.answer(405, b"method not allowed\n", extra={"Allow": "GET, HEAD"})
         fid, act = segs[2], segs[3]
         entry = read_registry().get(fid)
@@ -2100,6 +2273,11 @@ class Handler(BaseHTTPRequestHandler):
         body = self.rfile.read(int(length)) if int(length) else b""
         if len(body) != int(length):
             return self.refuse(400, "bad request")
+        if pid:
+            if body:
+                return self.refuse(400, "bad request")
+            with self.server.dash_runs.turn(pid):   # never a look at a page a run is just writing
+                return self.dash_request(act, pid, business, q.get("script", ""))
         hp = home_posts()
         try:
             if act == ACT_DRAFT_DONE:
@@ -2118,6 +2296,28 @@ class Handler(BaseHTTPRequestHandler):
         except hp.Refused as r:
             return self.json_answer(r.code, dict({"ok": False, "reason": r.reason}, **r.extra))
         return self.json_answer(200, doc)
+
+    def dash_request(self, act, pid, business, shown):
+        """The person's yes to a project's dashboard script, or a run of it. post_write has checked
+        the request. The script is the one the manifest's line names now. A yes counts only for the
+        script the person was SHOWN."""
+        hd = home_data()
+        found = hd.dashboard_build_checked(business, pid)
+        lines = hd.dashboard_lines(business, pid) if found else None
+        if not lines:
+            return self.json_answer(200, {"result": "no_build"})
+        script, name = found[0], "/".join(rel_parts(real_path(lines[0]), found[0]))
+        if act == ACT_DASH_ALLOW:
+            if shown != name:
+                return self.json_answer(200, {"result": "needs_allow", "script": name})
+            try:
+                allow_script(script)
+            except OSError:
+                return self.refuse(500, "not saved")
+            return self.json_answer(200, {"result": "ok"})
+        if not script_allowed(script):
+            return self.json_answer(200, {"result": "needs_allow", "script": name})
+        return self.json_answer(200, self.server.dash_runs.build(business, pid, script, self.server.run_script))
 
     # ------------------------------------------------------------ data.json
 
@@ -2165,10 +2365,13 @@ class Handler(BaseHTTPRequestHandler):
             k = action_key(secret, act, fid)
             if k:
                 actions[key_name] = "/h/%s/%s?k=%s" % (fid, act, k)
-        dashboards = {}
+        dashboards, builds = {}, {}
         for p in home.get("projects") or []:
             if isinstance(p.get("dashboard"), dict):
                 dashboards[p["id"]] = "/h/%s/dash/%s/%s" % (fid, p["id"], quote(p["dashboard"]["file"], safe=""))
+                if p.get("dashboard_build") and secret:
+                    builds[p["id"]] = {k: "/h/%s/%s/%s?k=%s" % (fid, act, p["id"], action_key(secret, act, fid))
+                                       for k, act in (("build", ACT_DASH_BUILD), ("allow", ACT_DASH_ALLOW))}
         linked = []
         for e in home.get("linked") or []:
             if not isinstance(e, dict) or e.get("show") != "shared":
@@ -2191,7 +2394,7 @@ class Handler(BaseHTTPRequestHandler):
         except Exception:  # the drafts count never stops the home from drawing
             drafts_waiting = 0
         doc = {"home": home, "settings": read_settings(), "actions": actions, "addon_pages": pages,
-               "dashboards": dashboards, "linked": linked, "drafts_waiting": drafts_waiting}
+               "dashboards": dashboards, "dashboard_builds": builds, "linked": linked, "drafts_waiting": drafts_waiting}
         body = json.dumps(doc, ensure_ascii=False).encode("utf-8")
         self.answer(200, body, "application/json; charset=utf-8")
 
@@ -2307,6 +2510,8 @@ class Server(ThreadingHTTPServer):
         self.open_folder = open_folder
         self.run_bridge = run_bridge
         self.run_card = run_card
+        self.run_script = run_script
+        self.dash_runs = DashRuns()
         self.last = time.time()
 
     def addons_file(self):

@@ -49,6 +49,8 @@
       of the project whose folder holds it, or null. It never holds a path.
       "dashboards" (optional) is {"<project id>": <address of the page that project's own
       `dashboard:` manifest line names>}. Section 13 says which dashboard a project opens.
+      "dashboard_builds" (optional) is {"<project id>": {"build", "allow"}}: two addresses, each
+      with its key, for a project whose entry also names the script that writes that page (section 14).
       "linked" (optional) is a list, one entry per folder shared with this person:
         {"id": 12 hex characters, "name", "via": text or null,
          "modules": [{"id": <add-on id>, "url": <address of that module's page>}],
@@ -58,7 +60,7 @@
       means the page cannot do that thing; it says so in a short note and changes nothing.
 
    4. Actions. The five actions below are GETs. The two writes of section 12, post_words and
-      post_create, and draft_done in the drafts section are the only POSTs the server takes; every other address answers GET and HEAD
+      post_create, draft_done in the drafts section, and the two of section 14 are the only POSTs the server takes; every other address answers GET and HEAD
       only. Each address in "actions" already carries its own key. The page never edits what the server put in
       the address: it parses it with new URL(address, location.href) and adds its own values
       with searchParams.set, then sends GET with fetch, same origin, no body. These values:
@@ -233,6 +235,21 @@
                          box with one button, then the project's lists
       A project's own address is #project/<name>, a construction project's #<add-on id>/<project id>.
       On the default, a number whose file is missing has no tile, and nothing is estimated.
+
+  14. A project's own page is rebuilt when it is opened (dashboard-rebuild-on-open, 2026-12-29). When
+      "dashboard_builds" names the project, the home first sends its "build" address a POST with an
+      empty body, and frames the page once the answer {"result"} is in:
+        ok           the page is fresh, nothing else shows
+        needs_allow  nothing ran: this computer has no yes for that script yet. A bar above the page
+                     names the script ("script") and asks. "Refresh automatically" sends the "allow"
+                     address, with script=<the name the bar showed>, builds and frames the page again.
+                     "Not now" closes the bar; it asks again the next time the page is opened
+        failed       the page is the last good one, and one line above it says from when ("page_time")
+        no_build     as if there were no such line
+      No answer within OWN_WAIT counts as failed. While an answer takes longer than OWN_SLOW a line
+      says so. A page left open is built and framed again when the tab comes back into view after
+      more than OWN_AWAY, only once the script has its yes. The framed page has no part in any of
+      this: it cannot reach the server, and its messages about it are ignored.
 */
 (function () {
   'use strict';
@@ -370,6 +387,7 @@
   var ACTIONS = {};
   var PAGES = {};
   var DASH = {};
+  var BUILDS = {};
   var LINKED = [];
   var state = { kind: 'reg', filt: 'all', frameKey: null, frameSrc: null, frameLive: false, framePage: false, tour: null };
 
@@ -589,6 +607,15 @@
     var out = {};
     Object.keys(d && typeof d === 'object' ? d : {}).forEach(function (id) {
       if (/^[0-9a-f]{12}$/.test(id) && typeof d[id] === 'string' && d[id]) out[id] = d[id];
+    });
+    return out;
+  }
+
+  function cleanBuilds(d) {
+    var out = {};
+    Object.keys(d && typeof d === 'object' ? d : {}).forEach(function (id) {
+      var b = d[id];
+      if (DASH[id] && b && typeof b.build === 'string' && b.build && typeof b.allow === 'string' && b.allow) out[id] = b;
     });
     return out;
   }
@@ -1415,6 +1442,7 @@
     media.waiting = [];
     media.saves = 0;
     leaveFullscreen();
+    ownStop();
     var f = $('#framewrap iframe');
     if (f) f.remove();
     state.frameKey = null;
@@ -2505,7 +2533,10 @@
   }
 
   function pvPost(name, params, words) {
-    var address = ACTIONS[name];
+    return postTo(ACTIONS[name], params, words);
+  }
+
+  function postTo(address, params, words) {
     if (!address) return Promise.resolve({ status: 0, doc: null });
     var url;
     try { url = withParams(address, params); } catch (e) { return Promise.resolve({ status: 0, doc: null }); }
@@ -3509,7 +3540,107 @@
   function openOwn(id, name) {
     showView('plugin');
     drawBanner({ id: '', samples: [] }, false);
+    closeFrame();  /* never the last page under this address while the script runs */
+    if (BUILDS[id]) ownBuild(id, name, true);
+    else ownFrame(id, name);
+  }
+
+  function ownFrame(id, name) {
     openFrame('project|' + id, { name: name, page: DASH[id] }, false, null, true);
+  }
+
+  /* Its script runs first (section 14). "turn" moves on whenever a frame closes, so an answer that
+     comes after the person went elsewhere is dropped. */
+  var OWN_WAIT = 8000, OWN_SLOW = 500, OWN_AWAY = 60000;
+  var own = { turn: 0, id: null, name: '', yes: false, busy: false, hidden: 0 };
+
+  function ownStop() {
+    own.turn++;
+    own.id = null;
+    own.yes = false;
+    own.busy = false;
+    ownBar(null);
+  }
+
+  function ownAsk(kind, id, params) {
+    var timer;
+    var gaveUp = new Promise(function (resolve) { timer = setTimeout(function () { resolve(null); }, OWN_WAIT); });
+    var sent = postTo(BUILDS[id][kind], params || {}, '').then(function (r) { return r.status === 200 ? r.doc : null; });
+    return Promise.race([sent, gaveUp]).then(function (d) {
+      clearTimeout(timer);
+      return d && typeof d.result === 'string' ? d : { result: 'failed' };
+    });
+  }
+
+  /* The one bar above the page: the question, or one line. ownBar(null) takes it away. */
+  function ownBar(cls) {
+    var old = $('#framewrap .dashbar');
+    if (old) old.remove();
+    if (!cls) return null;
+    var wrap = $('#framewrap');
+    var bar = el('div', 'prebar dashbar ' + cls);
+    wrap.insertBefore(bar, wrap.children[0] || null);
+    return bar;
+  }
+
+  function ownLine(text) {
+    var bar = ownBar('note');
+    bar.setAttribute('role', 'status');
+    add(bar, el('small', null, text));
+  }
+
+  function ownBuild(id, name, first) {
+    var turn = own.turn;
+    own.busy = true;
+    var slow = first ? setTimeout(function () { if (own.turn === turn) ownLine('Refreshing this dashboard.'); }, OWN_SLOW) : null;
+    return ownAsk('build', id).then(function (d) {
+      clearTimeout(slow);
+      if (own.turn !== turn) return;
+      if (first || d.result === 'ok') ownFrame(id, name);
+      own.id = id;
+      own.name = name;
+      own.busy = false;
+      own.yes = d.result === 'ok' || d.result === 'failed';
+      if (d.result === 'needs_allow' && typeof d.script === 'string') ownQuestion(id, name, d.script);
+      else if (d.result === 'failed') {
+        var from = fmtTime(d.page_time);
+        ownLine('Could not refresh.' + (from ? ' This is the page from ' + from + '.' : ''));
+        if (d.note) console.warn('The dashboard script did not finish: ' + d.note);  /* for a chat that looks */
+      } else ownBar(null);
+    });
+  }
+
+  function ownQuestion(id, name, script) {
+    var turn = own.turn;
+    var bar = ownBar('ask');
+    bar.setAttribute('role', 'region');
+    bar.setAttribute('aria-label', 'Refresh this dashboard');
+    var yes = el('button', 'btn', 'Refresh automatically');
+    var no = el('button', 'ghost', 'Not now');
+    yes.type = no.type = 'button';
+    add(bar,
+      add(el('div'), el('b', null, 'This dashboard can refresh itself each time you open it.'),
+        add(el('small'), 'To do that, Moxley runs ', el('code', null, script), ' on this computer.')),
+      yes, no);
+    no.addEventListener('click', function () { ownBar(null); });
+    yes.addEventListener('click', function () {
+      if (yes.disabled) return;
+      yes.disabled = no.disabled = true;
+      ownAsk('allow', id, { script: script }).then(function (d) {
+        if (own.turn !== turn) return;
+        if (d.result === 'ok') return ownBuild(id, name, false);
+        if (d.result === 'needs_allow' && typeof d.script === 'string') return ownQuestion(id, name, d.script);
+        yes.disabled = no.disabled = false;
+        toast(FAILED);
+      });
+    });
+  }
+
+  function ownVisible() {
+    if (document.visibilityState !== 'visible') { own.hidden = own.hidden || Date.now(); return; }
+    var away = own.hidden ? Date.now() - own.hidden : 0;
+    own.hidden = 0;
+    if (away > OWN_AWAY && own.id && own.yes && !own.busy) ownBuild(own.id, own.name, false);
   }
 
   function route() {
@@ -3666,6 +3797,7 @@
     ACTIONS = DATA.actions && typeof DATA.actions === 'object' ? DATA.actions : {};
     PAGES = DATA.addon_pages && typeof DATA.addon_pages === 'object' ? DATA.addon_pages : {};
     DASH = cleanDashboards(DATA.dashboards);
+    BUILDS = cleanBuilds(DATA.dashboard_builds);
     LINKED = cleanLinked(DATA.linked);
     var s = DATA.settings || {};
     applyLook(s.look || H.getAttribute('data-mode'));
@@ -3688,6 +3820,8 @@
 
     window.addEventListener('hashchange', route);
     window.addEventListener('message', onFrameMessage);
+    document.addEventListener('visibilitychange', ownVisible);
+    ownVisible();  /* a page loaded out of sight counts as away from its start */
     document.addEventListener('fullscreenchange', function () {
       var x = $('#fsExit');
       if (x) x.hidden = !fullscreenNow();

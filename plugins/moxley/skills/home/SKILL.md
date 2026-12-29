@@ -22,7 +22,9 @@ stops by itself after 8 hours with no use, and writes in your business folder on
 post window on the Marketing tab: when you change a post's words and click away, it saves them
 to that post's own draft file and keeps the last version beside it (a `.bak` file), and words
 typed into an empty calendar slot become a new draft in the Marketing project's
-`outputs/post-previewer/`. A post that already went out cannot be changed there.
+`outputs/post-previewer/`. A post that already went out cannot be changed there. When a project's
+settings name a script for its own dashboard page, and the person allowed it once, the home runs that
+script each time the page is opened, and the script writes the page ("A page that refreshes itself" below).
 
 The one script is `<plugin-root>/hooks/home_context.py`, written `<home>` below. Run it
 with `python3 -I -B`. In every command, `<folder>` is the folder this chat is open on, as a
@@ -98,8 +100,26 @@ Every project card has an "Open dashboard" button. It opens the first of these t
    It reads only the project's `CONTINUITY.md`, its tasks and its folders. A number whose file is
    missing is left out.
 
-Add or change a `dashboard:` line only when the person asks, after showing them the exact line: it
-is a change to Moxley's settings.
+**A page that refreshes itself.** Beside its `dashboard:` line the entry may hold one more,
+`dashboard_build: <path of the script that writes that page, relative to that project's folder>`,
+for example `dashboard_build: outputs/sales-home/build_dashboard.py`. The home then runs the script each
+time the page is opened, and again when the person comes back to it after more than a minute, so the
+numbers are read from the files at that moment.
+
+- The script is one Python file (`.py`) inside that project's folder. It runs with no arguments, uses
+  only what comes with Python, writes only its own page, and ends within 5 seconds. A line that fails a
+  check, or stands without a `dashboard:` page, does nothing, and the page shows as it is.
+- The first time, a bar above the page names the script and asks: **Refresh automatically** or
+  **Not now**. The home runs nothing before that yes. The answer is the person's: never press it for
+  them, and never write the file that keeps it (`~/.merlin/home/dash-allow.json`, on this computer only,
+  so a folder that came from someone else cannot allow itself). A line that later names another script
+  asks again.
+- When the script fails or takes too long, the last good page shows under one line: "Could not refresh.
+  This is the page from <time>." A page the failed run left half written, empty, missing or over 1 MB
+  is put back as it was. To find out why it failed, run the script yourself and read its error.
+
+Add or change a `dashboard:` or `dashboard_build:` line only when the person asks, after showing them
+the exact line: it is a change to Moxley's settings.
 
 ## Drafts waiting for your yes
 
