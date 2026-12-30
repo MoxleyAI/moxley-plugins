@@ -282,7 +282,7 @@
     var zoneRow = id(el('div', 'pp-zonerow'), 'ZoneRow');
     zoneRow.setAttribute('role', 'group');
     zoneRow.setAttribute('aria-label', 'Which safe zone');
-    add(o.tools, size, zoneBtn, cal, calLine, zoneRow);
+    add(o.tools, size, zoneBtn, cal, calLine);
 
     function drawTools() {
       pressed(large, pick.size === 'large');
@@ -299,15 +299,19 @@
         calLine.textContent = c.on ? '' : c.line;
         if (c.on) cal.removeAttribute('aria-describedby'); else cal.setAttribute('aria-describedby', calLine.id);
       }
+    }
+
+    /* The zone buttons sit in the key, never above the post: a row there takes height from the
+       stage, and the picture changed size each time the zones went on or off. */
+    function drawZoneRow() {
       zoneRow.textContent = '';
-      var list = pick.zones && has() ? zonesFor(assetRatio(n), m.plat, m.surf) : [];
-      zoneRow.hidden = !list.length;
-      list.forEach(function (z) {
+      zonesFor(assetRatio(n), m.plat, m.surf).forEach(function (z) {
         var b = pressed(button('pp-zone', z.label), zone() === z);
         b.dataset.zone = z.id;
         on(b, function () { pick.zone = z.id; redraw(); });
         zoneRow.appendChild(b);
       });
+      return zoneRow;
     }
 
     function has() { return !!(m && m.media.length && !m.note); }
@@ -447,7 +451,7 @@
       n = Math.max(0, Math.min(m.media.length - 1, to));
       if (!keep) halt();
       if (gridOn()) { opened = true; redraw(); }
-      else if (pick.zones && before !== n && !near(assetRatio(before), assetRatio(n), 0.01)) drawTools();
+      else if (pick.zones && before !== n && !near(assetRatio(before), assetRatio(n), 0.01)) drawKey();
       paint();
       if (o.changed) o.changed();
     }
@@ -730,6 +734,7 @@
         else {
           var g = rectsOf(z, assetRatio(n)), box = el('div', 'pp-key');
           box.appendChild(el('div', 'pv-kick', 'Safe zones · ' + z.label));
+          box.appendChild(drawZoneRow());
           var cut = g.safe[0] > 0.0005 || g.safe[1] > 0.0005 || g.safe[2] < 0.9995 || g.safe[3] < 0.9995;
           if (cut) box.appendChild(add(el('div', 'pp-k'), el('i', 'cut'), el('span', null, 'Keep words and logos out of the red.')));
           box.appendChild(add(el('div', 'pp-k'), el('i', 'ok'), el('span', null, cut ? 'Always shows.' : 'The whole picture shows.')));

@@ -13,8 +13,8 @@
   ],
   "plugins": {
     "moxley": {
-      "version": "1.8.7",
-      "hash": "dd6a557f89daac1aa2c139b4fb880a7152653a439e9e0ec807654323b09073a9",
+      "version": "1.8.8",
+      "hash": "6d8b51209a4e4d62f7b919085bd8f800e957cd5ad18aa1949ba7888995fc9210",
       "skills": [
         "about-me-setup",
         "anti-slop",
@@ -30,8 +30,8 @@
         "task-management"
       ],
       "files": {
-        ".claude-plugin/plugin.json": "2f7ff4bf52abd86e96153ed55e7995eba9fb84337a85ce4b9c3780b4f3a65571",
-        ".codex-plugin/plugin.json": "425180b4c6f8b6005aadc08260ae2b5a117c83834afb9dec22ecf8c7a8a3e7e6",
+        ".claude-plugin/plugin.json": "4ec092d4f9aa6028254bde9453403a4384f24db157479e4211232ae8687fec16",
+        ".codex-plugin/plugin.json": "2cf12d3fecd3b7a7e76564ab22dcd5a2c761302e7f4dbf2548f7071d8a639a92",
         "LICENSE": "3a4a1539d3e265d98a43af998a13e28d4f04fcc35c283bec1e9bf7a86b266ef7",
         "NOTICE": "07dcdd74c2aa76a271725c555e357eb90cf592c9ccda604f2a0fa7cd45826730",
         "hooks/child_preview.py": "68fcec66c5fc3b70655f21edb3ea303d11d0c44e9eaaf7e80c7ca12220774395",
@@ -95,14 +95,14 @@
         "skills/home/shell/fonts-OFL.txt": "286418f62f6f92420d043158f6dce1e8a67b4239d1f07ed6fe7d34557a902541",
         "skills/home/shell/fonts.css": "d0bb0a2cc0d278b8703ab3cccf4fda875ea591815a8e228b42842c4bc85a9de9",
         "skills/home/shell/framed.js": "7f3fa53ccd3d268b1e46460ae939f5adb373ace2688bd72ae48e67e4af69095e",
-        "skills/home/shell/home.css": "b69db9fcf0bf10f14abb3d38eb01065407d159fea610a3752281622463cb6e9b",
+        "skills/home/shell/home.css": "afd7fc1276f759a76f5892fc9b83be6fc8b875c85a72f12c9f09832b4986ca21",
         "skills/home/shell/home.html": "b3e3f88264b4388b16612d37066d543c08e7bf5c795ffc58dbf2f357fd938ee5",
         "skills/home/shell/home.js": "e933583335a10f3aec523f4a5408f87fed9c533d97c9bb202fa0a53850b09150",
         "skills/home/shell/moxley-logo-icon.svg": "3b99ea0479b3397d9d78707db6fb6859dde6ec4efff1bd726ba28999e7f7415d",
         "skills/home/shell/moxley-logo-small-dark.svg": "a0aa3d7085a71dfb2bcbaea3bff0703564cbf2f37295c59952be5f064ab47862",
         "skills/home/shell/moxley-logo-small-light.svg": "b2357eae7627dc927633f09b0ec7fb70e8b36d6a5ba01fafe7d693f1a647d174",
         "skills/home/shell/page-kit.css": "e706a6e888b96adba2da5eaf2ec99c0504669ba5be7a2e2c62c2b11193b51bb1",
-        "skills/home/shell/post-view.js": "151ba9cfb63d32f9c75f2481ea1429233bfffc229b59ad748d892fc6af0d5d91",
+        "skills/home/shell/post-view.js": "c4647d9d80c1fb96b9b626d2a72e70e9398ce439d7d6b8a6f76f676a6695465b",
         "skills/meeting-dissect/SKILL.md": "00bc9ccb8fba1aafb8072bc98e4a17160a228192f6b9a23d47ddabc47b362761",
         "skills/meeting-dissect/extraction-prompt.md": "31c678a352eadf6ed9744ffa3ef23daa165894da28997b92df18cb46f6fee330",
         "skills/meeting-dissect/scripts/carry_forward.py": "4a66bf4780a3470a98dd646fd491a0388920fc246e70565009e17ff95ef11411",

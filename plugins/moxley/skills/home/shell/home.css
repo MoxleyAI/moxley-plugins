@@ -359,7 +359,7 @@ html[data-layout="top"] .pv-win{top:calc(var(--pv-top) + 12px)}
    type inside a post is sized from the post's own width (--w), so it scales as one piece. */
 .pp-top{flex:none;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 14px;padding:10px 20px;border-bottom:1px solid rgba(255,255,255,.08)}
 .pp-tools,.pp-pick,.pp-sw{flex:none;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;max-width:100%}
-/* its own boxes join the row, so a line under a button or the zone buttons can take a whole one */
+/* its own boxes join the row, so a line under a button can take a whole one */
 .pp-top .pp-tools,.pp-top .pp-pick{display:contents}
 .pp-top .pp-pick[hidden]{display:none}
 .pp-sw{width:100%;margin-bottom:10px}
@@ -372,7 +372,7 @@ html[data-layout="top"] .pv-win{top:calc(var(--pv-top) + 12px)}
 .pp-do[aria-disabled="true"]{color:#8494ad;background:rgba(255,255,255,.04);border-color:rgba(255,255,255,.12);box-shadow:none;cursor:default}
 .pp-do .pp-art{width:14px;height:14px}
 .pp-calline{flex-basis:100%;text-align:center;margin-top:-4px;font-size:12px;line-height:1.45;color:var(--pv-muted)}
-.pp-zonerow{flex-basis:100%;display:flex;flex-wrap:wrap;justify-content:center;gap:4px}
+.pp-zonerow{display:flex;flex-wrap:wrap;gap:4px;margin:8px 0 10px}
 .pp-zone{height:28px;padding:0 10px;font-size:12px;border:1px solid rgba(255,255,255,.12);background:transparent;color:var(--pv-muted)}
 .pp-zone:hover{background:rgba(255,255,255,.06);color:#fff}
 .pp-zone[aria-pressed="true"]{background:rgba(165,194,255,.12);border-color:transparent;box-shadow:inset 0 -2px 0 #a5c2ff;color:#fff}
