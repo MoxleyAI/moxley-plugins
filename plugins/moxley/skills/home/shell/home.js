@@ -344,7 +344,7 @@
   /* Words for the add-ons the mock-up names, by add-on id. */
   var ADDON_WORDS = {
     construction: {
-      blurb: 'Gives each construction project its own dashboard: takeoff, bids, budget, contracts, schedule, bills.',
+      blurb: 'Takeoffs, plan markup, bids, budgets, contracts, change orders, schedules, bills and lien waivers, with a dashboard for each construction project.',
       sample: 'This is a sample project. With the plugin on, each of your construction projects gets a dashboard like this.',
       open: 'See your construction projects'
     },
@@ -355,9 +355,9 @@
       open: 'Open Training'
     },
     marketing: {
-      blurb: 'Edits your own project photos with AI, on your own fal.ai account. A page for your posts and numbers comes later.',
-      sample: 'This is a sample with example numbers. Today the add-on edits your own project photos. Your own posts and numbers on a page like this come later.',
-      on: 'It edits your own project photos. Say: edit this photo. The page below is a sample with example numbers.',
+      blurb: 'Edits your photos and videos, keeps every photo in one library, makes cards and carousels, cleans up screen recordings, plans and schedules your posts, builds and tracks your ads, and drafts replies to your leads. AI edits run on your own fal.ai account.',
+      sample: 'This is a sample with example numbers. The add-on works on your own photos, videos, posts, ads and leads. It does not fill in a page like this one yet.',
+      on: 'Say: edit this photo, make a carousel, or plan a campaign. The page below is a sample with example numbers.',
       open: 'Open Marketing'
     }
   };

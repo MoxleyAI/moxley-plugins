@@ -12,13 +12,13 @@
       "name": "moxley",
       "source": "./plugins/moxley",
       "description": "Moxley: the core plugin.",
-      "version": "1.8.10"
+      "version": "1.8.11"
     },
     {
       "name": "moxley-connect",
       "source": "./plugins/moxley-connect",
-      "description": "Moxley connect: link this computer to your Moxley account.",
-      "version": "1.4.1"
+      "description": "Moxley connect: link this computer to your Moxley account and install the add-ons you pay for: Construction, Marketing and Training.",
+      "version": "1.4.2"
     }
   ]
 }
