@@ -24,7 +24,10 @@ html[data-mode="light"]{color-scheme:light;--warm-975:#f2f5fa;
 html[data-rail="open"]{--rail-w:204px}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%}
-body{background:var(--ground);color:var(--app-ink);font:400 13.5px/1.55 var(--ui);-webkit-font-smoothing:antialiased;overflow-x:hidden}
+/* flow-root keeps the bar's top margin inside <body>. Without it the margin moved <body> down 12
+   pixels, so the window scrolled by 12 pixels under a page in the frame and took a scroll bar of
+   its own, which made the frame narrower than the window. */
+body{display:flow-root;background:var(--ground);color:var(--app-ink);font:400 13.5px/1.55 var(--ui);-webkit-font-smoothing:antialiased;overflow-x:hidden}
 body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;opacity:var(--dot-o);
   background-image:radial-gradient(var(--dot) 1.1px,transparent 1.3px);background-size:28px 28px}
 a{color:inherit;text-decoration:none}
@@ -83,7 +86,13 @@ html[data-layout="side"] .topbar{display:none}
 html[data-layout="side"] main{margin-left:calc(var(--rail-w) + 12px);transition:margin-left .18s cubic-bezier(.45,.05,.3,1)}
 
 /* ---------- menu along the top ---------- */
-.topbar{position:sticky;z-index:20;top:12px;margin:12px auto 0;max-width:1120px;width:calc(100% - 32px);
+/* The bar and the page column share one width, --page-max-app from page-kit.css, so their left
+   and right edges sit on the same pixels. */
+/* The bar and the column below take their left edge from the window's width, not from the room a
+   scroll bar leaves. So a long page that scrolls the window, a short one that does not, and a page
+   shown in the frame (whose scroll bar is its own) all sit on the same pixels. The page kit does the
+   same for a framed page. */
+.topbar{position:sticky;z-index:20;top:12px;margin:12px 0 0 max(16px,calc((100vw - var(--page-max-app,1280px)) / 2));max-width:var(--page-max-app,1280px);width:calc(100% - 32px);
   display:flex;align-items:center;gap:6px;height:48px;padding:0 7px 0 14px;border-radius:12px;border:1px solid var(--app-glass-edge);
   background:linear-gradient(180deg,var(--app-glass-a),var(--app-glass-b));backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px);box-shadow:var(--elev)}
 .topbar .logo{margin-right:12px}
@@ -120,12 +129,15 @@ html .topbar[data-fit="icons"] .logo .d,html .topbar[data-fit="icons"] .logo .l,
 
 /* ---------- page ---------- */
 main{position:relative;z-index:1}
-.col{max-width:1120px;margin:0 auto;padding:0 32px 72px}
-@media (max-width:760px){.col{padding:0 16px 56px}}
+.col{max-width:var(--page-max-app,1280px);width:calc(100% - 32px);margin:0 0 0 max(16px,calc((100vw - var(--page-max-app,1280px)) / 2));padding:0 0 72px}
+html[data-layout="side"] .col{margin-left:max(16px,calc((100vw - var(--rail-w) - 12px - var(--page-max-app,1280px)) / 2))}
+@media (max-width:760px){.col{padding-bottom:56px}}
 .view{display:none}
 .view.on{display:block}
 .lab{font:500 10px/1.4 var(--label);letter-spacing:.14em;text-transform:uppercase;color:var(--app-faint)}
 .head{padding-top:36px}
+/* With the menu at the side there is no bar above the page: 24 pixels, as a page in the frame has. */
+html[data-layout="side"] .head{padding-top:24px}
 /* The one hero line of a page (app-v1 section 4): Inter 600, 36px, upright, in ink. */
 .hero{font:600 36px/1.12 var(--ui);letter-spacing:-.03em;margin:8px 0;color:var(--app-ink);text-wrap:balance}
 h1{font:600 22px/1.25 var(--ui);letter-spacing:-.01em;margin:10px 0 6px;overflow-wrap:anywhere}
@@ -133,6 +145,7 @@ h2{font:600 16px/1.3 var(--ui);margin:6px 0 4px}
 .lead{color:var(--app-muted);max-width:60ch;margin:0}
 .sec{margin-top:44px}
 .sec>.lead{margin-bottom:16px}
+#plead{margin-top:8px}
 .grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(min(252px,100%),1fr));margin-top:16px}
 .grid.two{grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr))}
 .card{background:var(--app-surface);border:1px solid var(--app-rule-soft);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:10px;min-width:0}
@@ -161,24 +174,34 @@ a.card:hover,.card.click:hover{border-color:var(--pill-info-border);transform:tr
 .find{flex:1;min-width:200px;max-width:340px;display:flex;align-items:center;gap:8px;height:34px;padding:0 11px;border-radius:9px;border:1px solid var(--app-rule);background:var(--app-panel);color:var(--app-faint)}
 .find input{flex:1;min-width:0;border:0;outline:0;background:transparent;color:var(--app-ink);font:400 13px/1 var(--ui)}
 .find input::placeholder{color:var(--app-faint)}
+/* A project card: the name, one sentence, three numbers, then a row of buttons. Every card in a
+   row is as tall as the tallest, and the numbers and buttons sit at the bottom of each. */
+.pc{padding:15px}
 .pc .row1{display:flex;align-items:center;gap:11px}
 .mono{width:36px;height:36px;flex:none;border-radius:10px;background:var(--app-raised);border:1px solid var(--app-rule);display:flex;align-items:center;justify-content:center;font:600 12.5px/1 var(--ui);color:var(--app-where)}
-.pc .nm{font:600 16px/1.2 var(--ui);overflow-wrap:anywhere}
-.pc .st{color:var(--app-muted);font-size:13px;min-height:40px;margin:0}
-.pc .meta{display:flex;flex-wrap:wrap;gap:6px 14px;color:var(--app-faint);font-size:12px}
+.pc .nm{font:600 15px/1.2 var(--ui);overflow-wrap:anywhere}
+/* how many priority 1 tasks, or how many things need you: read, never clicked */
+.pc .p1{margin-left:auto;flex:none;min-width:24px;height:24px;padding:0 6px;border-radius:7px;border:1px solid var(--pill-act-border);
+  color:var(--pill-act-fg);font:600 13px/22px var(--ui);text-align:center;font-variant-numeric:tabular-nums}
+.pc .p1.none{border-color:var(--app-rule-soft);color:var(--app-faint);font-weight:400}
+.pc .st{margin:0;min-height:2.9em;color:var(--app-ink);font-size:13.5px;line-height:1.45;
+  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.pc .st .day{color:var(--app-faint)}
+.pc .meta{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;margin-top:auto;color:var(--app-faint);font-size:12px}
 .pc .meta b{color:var(--app-ink);font-weight:600}
-.pc .foot{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto;padding-top:10px;border-top:1px solid var(--app-rule-soft)}
+.pc .menu{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);border:1px solid var(--app-rule);border-radius:10px;overflow:hidden;background:var(--app-panel)}
+.pc .menu>*{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0;margin:0;padding:8px 2px 7px;border:0;border-left:1px solid var(--app-rule-soft);
+  border-radius:0;background:transparent;color:var(--app-muted);font:500 10.5px/1.2 var(--ui);text-align:center;cursor:pointer}
+.pc .menu>:first-child{border-left:0;color:var(--app-ink);background:var(--app-where-wash)}
+.pc .menu>*:hover{color:var(--app-ink);background:var(--app-where-wash)}
+.pc .menu>*:focus-visible{outline-offset:-2px}
+.pc .menu svg.i{width:14px;height:14px;color:var(--app-where)}
 .stale{color:var(--warn)}
 .empty{margin-top:16px;padding:22px;border:1px dashed var(--app-rule);border-radius:14px;color:var(--app-muted)}
 .empty b{color:var(--app-ink)}
 .empty a{color:var(--app-act);font-weight:600}
 
 /* project page */
-.back{display:inline-flex;align-items:center;gap:6px;color:var(--app-faint);font:500 12.5px/1 var(--ui);margin-top:26px}
-.back:hover{color:var(--app-ink)}
-.back svg{width:13px;height:13px}
-.ph{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end;justify-content:space-between;margin-top:14px}
-.ph>div{min-width:0}
 .acts{display:flex;gap:8px;flex-wrap:wrap}
 .list{list-style:none;margin:6px 0 0;padding:0}
 .list li{display:flex;gap:10px;align-items:baseline;padding:9px 0;border-top:1px solid var(--app-rule-soft);font-size:13px}
@@ -263,7 +286,6 @@ html[data-rail="closed"] .rail .cl-co .nm{display:none}
 .newver{position:fixed;z-index:70;left:50%;top:14px;transform:translate(-50%,-12px);opacity:0;display:flex;align-items:center;gap:12px;padding:8px 8px 8px 14px;border-radius:10px;
   background:var(--app-raised);border:1px solid var(--app-where);box-shadow:var(--elev);font-size:13px;color:var(--app-ink);max-width:min(92vw,520px);transition:.2s}
 .newver.on{opacity:1;transform:translate(-50%,0)}
-footer{margin-top:56px;padding-top:14px;border-top:1px solid var(--app-rule-soft)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
 
 /* ---------- the post window over the Marketing calendar (app-v1 section 15, overlay glass) ----------
@@ -730,6 +752,22 @@ html[data-mode="dark"] .sell .go{background:linear-gradient(#15233c,#15233c) pad
   font-size:12px;color:#9aa9c3;background:rgba(21,35,60,.8);pointer-events:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .zv.page .zv-hint{display:none}
 .dwmedia.zoomable{cursor:zoom-in}
+
+/* ---------- the open tasks window ----------
+   Opens over the page from a card's Tasks button, and from a project page's own. A solid card on
+   a dimmed page, in both looks. */
+.tw{position:fixed;inset:0;z-index:56;display:flex;align-items:flex-start;justify-content:center;padding:72px 16px 16px}
+.tw-scrim{position:absolute;inset:0;background:rgba(4,8,15,.38);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+html[data-mode="light"] .tw-scrim{background:rgba(11,20,37,.16)}
+.tw-win{position:relative;display:flex;flex-direction:column;width:min(560px,100%);max-height:calc(100vh - 104px);border-radius:16px;
+  border:1px solid var(--app-rule);background:var(--app-surface);box-shadow:var(--elev);overflow:hidden}
+.tw-top{display:flex;align-items:center;gap:10px;padding:12px 12px 12px 18px;border-bottom:1px solid var(--app-rule-soft)}
+.tw-top h2{margin:0;min-width:0;font:600 15px/1.3 var(--ui);letter-spacing:-.01em;overflow-wrap:anywhere}
+.tw-top .sp{flex:1}
+.tw-body{overflow:auto;padding:2px 18px 12px}
+.tw-body .list{margin-top:0}
+.tw-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px 10px 18px;border-top:1px solid var(--app-rule-soft)}
+@media (max-width:560px){.tw{padding:16px 8px}.tw-win{max-height:calc(100vh - 32px)}}
 
 /* ---------- What you can click (app-v1.md section 5.3, ENG129, 2026-12-20) ----------
    Do: buttons and small controls are raised (solid fill, lit top edge, darker bottom edge, soft

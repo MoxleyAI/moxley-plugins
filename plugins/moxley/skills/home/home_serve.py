@@ -324,8 +324,15 @@ IDLE_DEFAULT = 8 * 60 * 60
 PORTS_DEFAULT = (47620, 47629)
 HOST = "127.0.0.1"
 
-SHELL_FILES = ("home.html", "home.css", "post-view.js", "home.js", "fonts.css", "fonts-OFL.txt", "framed.js",
+SHELL_FILES = ("home.html", "home.css", "page-kit.css", "post-view.js", "home.js", "fonts.css", "fonts-OFL.txt", "framed.js",
                "moxley-logo-small-dark.svg", "moxley-logo-small-light.svg", "moxley-logo-icon.svg")
+# The page kit (shell/page-kit.css) holds the parts every page in the home shares: the column, the
+# title row, the status line, the tab row, the number boxes and the footer bar. The home links it.
+# A script that writes a project's own dashboard page is told where it is, in PAGE_KIT_ENV, so the
+# page it writes carries the kit this home ships. A script run by hand has no such variable and
+# falls back to its own saved copy.
+PAGE_KIT = "page-kit.css"
+PAGE_KIT_ENV = "MOXLEY_PAGE_KIT"
 
 # The five actions, by the last part of their address, and the label each key is made from.
 ACT_SETTINGS = "__settings"
@@ -1373,6 +1380,14 @@ def child_env():
     return env
 
 
+def script_env():
+    """A dashboard script's environment: the add-on command's, plus the folder that holds the
+    home's page kit (PAGE_KIT_ENV), so the script can read PAGE_KIT from it."""
+    env = child_env()
+    env[PAGE_KIT_ENV] = shell_dir()
+    return env
+
+
 def run_command(argv, cwd):
     """What the command prints (bytes, at most CARD_BYTES), or None when it fails, prints more than
     CARD_BYTES or runs past BRIDGE_WAIT. Its output is read in pieces with a cap, never whole: past
@@ -1621,7 +1636,7 @@ def run_script(path):
     if os.name != "nt":
         kw["start_new_session"] = True   # its own group, so end_script reaches what it started
     try:
-        proc = subprocess.Popen([sys.executable, "-I", "-B", "-X", "utf8", path], cwd=os.path.dirname(path), env=child_env(),
+        proc = subprocess.Popen([sys.executable, "-I", "-B", "-X", "utf8", path], cwd=os.path.dirname(path), env=script_env(),
                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, **kw)
     except (OSError, ValueError, subprocess.SubprocessError):
         return False, ""

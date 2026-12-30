@@ -86,7 +86,9 @@ add or change the line only when the person asks, after showing them the exact l
 
 ## Every project's dashboard
 
-Every project card has an "Open dashboard" button. It opens the first of these the project has:
+Every project card has one sentence about the project and a row of four buttons: Dashboard, Claude,
+Folder and Tasks. Tasks shows the project's open tasks in a small window, priority 1 first. Dashboard
+opens the first of these the project has:
 
 1. **Its own page.** The project's entry in the settings file may hold one line
    `dashboard: <path of one .html file, relative to that project's folder>`, for example
@@ -95,10 +97,31 @@ Every project card has an "Open dashboard" button. It opens the first of these t
    (`#project/<name>`), never in a new tab at the top. When the file is missing or fails a check,
    the project opens the default dashboard instead.
 2. **A built-in one.** The Marketing or Training tab, or a construction project's built page.
-3. **The default.** One headline, up to four numbers (priority 1 tasks, open tasks, last update,
+3. **The default.** The project's name with the buttons Open in Claude, Folder and Tasks, one status
+   line, up to four numbers (priority 1 tasks, open tasks, last update,
    files made in `outputs/` in the last 7 days), what needs the person, then the project's lists.
    It reads only the project's `CONTINUITY.md`, its tasks and its folders. A number whose file is
    missing is left out.
+
+**One layout for every page.** The home's own pages share one width, one page top and one footer
+bar, from the file `page-kit.css` in the home's `shell/` folder. A project's own page gets the same
+look this way:
+
+- The page carries the text of `page-kit.css` inside itself, so it stays one file. When the home runs
+  a `dashboard_build:` script it names the folder that holds its current copy in the environment
+  variable `MOXLEY_PAGE_KIT`. A script run by hand uses a copy saved beside it.
+- The page puts `class="pk-page"` on its `<body>` and its content in one `<div class="pk-col">`: a
+  title row (`pk-head`, `pk-title`, `pk-meta`), one status line (`pk-status`) and the footer bar
+  (`pk-foot`). It sets no side padding and no width of its own.
+- The page states its one sentence near the top of its `<head>`, before any font:
+  `<meta name="moxley-status" content="...">`. The project's card shows that sentence, with the day in
+  front when the page was written before today. A project with no such page gets a sentence made from
+  its open tasks.
+- The page's own Open in Claude, Folder and Tasks buttons stay hidden until the home's look message
+  holds `buttons`. A click posts `{type:"moxley-page", v:1, act:"open_claude"}`, or `"open_folder"` or
+  `"tasks"`, to the home. The home acts only right after the person's own click.
+
+A page with none of this still opens and reads as before.
 
 **A page that refreshes itself.** Beside its `dashboard:` line the entry may hold one more,
 `dashboard_build: <path of the script that writes that page, relative to that project's folder>`,

@@ -250,6 +250,21 @@
       says so. A page left open is built and framed again when the tab comes back into view after
       more than OWN_AWAY, only once the script has its yes. The framed page has no part in any of
       this: it cannot reach the server, and its messages about it are ignored.
+
+  15. One page top and one footer (2026-12-29). The Projects page, an add-on's project list and the
+      default dashboard open with the page kit's title row (page-kit.css): the name once, a line of
+      small facts, then one status line. Every page of the home's own ends with the kit's footer
+      bar. A project card shows the one sentence "line" carries. With from "page" and a date before
+      today, the day stands in front of it, because that sentence was written when the page was.
+      The card's buttons: Dashboard, Claude, Folder (the open_folder action) and Tasks, which opens
+      a window with that project's open tasks, priority 1 first, from the data already read.
+      A project's own page (key project|<project id>) may show three buttons of its own. It shows
+      them only once the home has said which it takes: the look message carries "buttons", the
+      words it takes, and is sent again when that frame has loaded. A button there posts
+      {type:"moxley-page", v:1, act:"open_claude"|"open_folder"|"tasks"}. The home acts only when
+      the message comes from the open frame's window, from a page with no origin of its own, the
+      frame key is project|<project id>, the word is one of the three, and the person has just
+      clicked. So a page can never open Claude or a folder without a click.
 */
 (function () {
   'use strict';
@@ -263,7 +278,13 @@
   function onSite(u) {
     return typeof u === 'string' && SITE_HOSTS.some(function (h) { return u.indexOf('https://' + h + '/') === 0; });
   }
-  var STALE_DAYS = 30;
+  /* Where "Report a problem" in the footer bar leads: the support page of the site. */
+  var REPORT = SITE + 'contact?ask=support';
+  /* The words a project's own page may send (section 15). */
+  var PAGE_ACTS = ['open_claude', 'open_folder', 'tasks'];
+  /* No update for this many days: the card says so in the warning colour, and the filter finds it. */
+  var STALE_DAYS = 14;
+  var NO_TASKS = 'No open tasks. To add one, tell Claude: "add a task".';
   var FIRST_ROWS = 3;
   var FIRST_TASKS = 4;
   var FIRST_LINES = 4;
@@ -278,6 +299,11 @@
     'graduation-cap': '<path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12v5c3 2 9 2 12 0v-5"/><path d="M22 10v6"/>',
     lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
     arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+    dash: '<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>',
+    chat: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z"/>',
+    folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/>',
+    tasks: '<path d="m4 7 2 2 3-3M4 16l2 2 3-3M13 8h7M13 17h7"/>',
+    phone: '<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18h2"/>',
     copy: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>',
     sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
     moon: '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',
@@ -744,32 +770,82 @@
     return u && u.date ? daysSince(u.date) : null;
   }
 
+  /* The one sentence on a card (section 15): {day, text}. The day is set only for a sentence a
+     project's own page stated on an earlier day than today. */
+  function cardLine(p) {
+    var l = p && p.line;
+    if (!l || typeof l.text !== 'string' || !l.text) return { day: '', text: '' };
+    var old = l.from === 'page' && typeof l.date === 'string' && HOME && HOME.today && l.date < HOME.today;
+    return { day: old ? fmtShort(l.date) : '', text: plain(l.text) };
+  }
+
+  /* When the numbers on the page were read: "today at 3:01 PM", or the day and the time. */
+  function readAt() {
+    var g = HOME && HOME.generated_at, t = fmtTime(g);
+    if (!t) return '';
+    return HOME.today && String(g).slice(0, 10) === HOME.today ? 'today at ' + t.split(', ')[1] : t;
+  }
+
+  /* One button of a card's row: an icon over a word. SAYS is what a screen reader reads. */
+  function menuItem(tag, name, label, says) {
+    var b = el(tag);
+    if (tag === 'button') b.type = 'button';
+    b.title = says;
+    b.setAttribute('aria-label', says);
+    return add(b, icon(name), el('span', null, label));
+  }
+
+  /* The top of a card: two letters, the name, what kind it is, and the number that needs the
+     person in a small box (left out when N is not known). */
+  function cardTop(name, kind, n, what) {
+    var who = el('div');
+    who.style.minWidth = '0';
+    add(who, el('div', 'nm', name), el('div', 'lab', kind));
+    var box = null;
+    if (typeof n === 'number') {
+      box = el('span', 'p1' + (n ? '' : ' none'), String(n));
+      box.title = what;
+      box.setAttribute('aria-hidden', 'true');   /* the numbers below say it in words */
+    }
+    return add(el('div', 'row1'), el('div', 'mono', name.slice(0, 2)), who, box);
+  }
+
   function projectCard(p) {
     var c = el('div', 'card pc click');
     c.tabIndex = 0;
     c.setAttribute('role', 'link');
     c.setAttribute('aria-label', shownName(p));
     c.dataset.go = '#project/' + encodeURIComponent(p.name);
-    var who = el('div');
-    who.style.minWidth = '0';
-    add(who, el('div', 'nm', shownName(p)), el('div', 'lab', 'Project'));
-    add(c, add(el('div', 'row1'), el('div', 'mono', shownName(p).slice(0, 2)), who));
-    var status = p.continuity && p.continuity.status;
-    if (status) add(c, el('p', 'st', plain(status)));
-    var meta = el('div', 'meta');
     var t = p.tasks || { open: 0, p1: 0 };
+    var p1 = t.p1 || 0;
+    add(c, cardTop(shownName(p), 'Project', p1, p1 + (p1 === 1 ? ' priority 1 task' : ' priority 1 tasks')));
+    var line = cardLine(p);
+    var st = el('p', 'st');
+    if (line.day) add(st, el('span', 'day', line.day + ' \u00b7 '));
+    add(st, line.text);
+    st.title = line.text;
+    add(c, st);
+    var meta = el('div', 'meta');
     if (p.label === 'design') add(meta, el('span', 'pill', 'Design'));
-    if (t.p1) add(meta, el('span', 'pill act', t.p1 + ' priority 1'));
-    add(meta, add(el('span'), el('b', null, String(t.open)), t.open === 1 ? ' open task' : ' open tasks'));
+    add(meta, add(el('span'), el('b', null, String(p1)), ' priority 1'));
+    add(meta, add(el('span'), el('b', null, String(t.open || 0)), ' open'));
     var days = updatedDays(p);
     if (days != null) add(meta, el('span', days >= STALE_DAYS ? 'stale' : '', ago(days)));
     add(c, meta);
-    var foot = el('div', 'foot');
-    var d = el('a', 'btn');
+    var menu = el('div', 'menu');
+    var d = menuItem('a', 'dash', 'Dashboard', 'Open the dashboard');
     d.href = dashboardOf(p).hash;
-    add(foot, add(d, icon('arrow'), 'Open dashboard'));
-    if (p.path && p.id) add(foot, claudeButton(el('a', 'ghost', 'Open in Claude'), p.id));
-    add(c, foot);
+    add(menu, d);
+    if (p.path && p.id) {
+      add(menu, claudeButton(menuItem('a', 'chat', 'Claude', 'Open in Claude'), p.id));
+      var fo = menuItem('button', 'folder', 'Folder', 'Open the folder');
+      fo.dataset.folder = p.id;
+      add(menu, fo);
+    }
+    var tk = menuItem('button', 'tasks', 'Tasks', 'Show the open tasks');
+    tk.dataset.tasks = p.name;
+    add(menu, tk);
+    add(c, menu);
     return c;
   }
 
@@ -787,26 +863,33 @@
     c.setAttribute('role', 'link');
     c.dataset.go = go;
     c.setAttribute('aria-label', j.name);
-    var who = el('div');
-    who.style.minWidth = '0';
-    add(who, el('div', 'nm', j.name), el('div', 'lab', 'Construction'));
-    add(c, add(el('div', 'row1'), el('div', 'mono', j.name.slice(0, 2)), who));
-    if (j.status) add(c, el('p', 'st', plain(j.status)));
+    var n = typeof j.needs_you === 'number' ? j.needs_you : null;
+    add(c, cardTop(j.name, 'Construction', n, n === 1 ? '1 needs you' : n + ' need you'));
+    if (j.status) {
+      var st = el('p', 'st', plain(j.status));
+      st.title = plain(j.status);
+      add(c, st);
+    }
     var meta = el('div', 'meta');
     if (j.stage) add(meta, el('span', 'pill', j.stage));
-    if (typeof j.needs_you === 'number') add.apply(null, [add(meta, el('span')).lastChild].concat(needsWords(j.needs_you)));
+    if (n != null) add.apply(null, [add(meta, el('span')).lastChild].concat(needsWords(n)));
     add(c, meta);
-    var foot = el('div', 'foot');
-    var open = el('a', 'btn');
+    var menu = el('div', 'menu');
+    var open = menuItem('a', 'dash', 'Dashboard', 'Open the dashboard');
     open.href = go;
-    add(foot, add(open, icon('arrow'), 'Open dashboard'));
-    if (j.field_app) {
-      var fa = el('a', 'ghost', 'Field app');
-      fa.href = j.field_app;
-      add(foot, fa);
+    add(menu, open);
+    if (j.path && j.id) {
+      add(menu, claudeButton(menuItem('a', 'chat', 'Claude', 'Open in Claude'), j.id));
+      var fo = menuItem('button', 'folder', 'Folder', 'Open the folder');
+      fo.dataset.folder = j.id;
+      add(menu, fo);
     }
-    if (j.path && j.id) add(foot, claudeButton(el('a', 'ghost', 'Open in Claude'), j.id));
-    add(c, foot);
+    if (j.field_app) {
+      var fa = menuItem('a', 'phone', 'Field app', 'Open the field app');
+      fa.href = j.field_app;
+      add(menu, fa);
+    }
+    add(c, menu);
     return c;
   }
 
@@ -861,6 +944,9 @@
       : bare && split ? 'Regular projects show here once you start one.'
         : split ? 'Your regular project folders. Construction projects have their own page. Click a card to see where it stands.'
           : 'Every project folder in your business folder. Click a card to see where it stands.';
+    $('#ptitle').textContent = con ? (conAddon && conAddon.label ? conAddon.label : 'Construction') : 'Projects';
+    /* the line of help shows only while there is no card to read */
+    $('#plead').hidden = shown > 0;
     var ph = con ? 'Find a construction project' : 'Find a project';
     $('#q').placeholder = ph;
     $('#q').setAttribute('aria-label', ph);
@@ -1019,25 +1105,133 @@
     return a;
   }
 
+  /* A project's open tasks in reading order: priority 1 first, tasks with no priority last; within
+     a priority the list's own order stays. */
+  function taskRank(x) { return { P1: 1, P2: 2, P3: 3 }[x.priority] || 4; }
+
+  function taskLines(t) {
+    return ((t && t.lines) || []).map(function (x, i) { return [x, i]; })
+      .sort(function (a, b) { return taskRank(a[0]) - taskRank(b[0]) || a[1] - b[1]; })
+      .map(function (p) { return p[0]; });
+  }
+
+  /* One task row: the priority and what the task is, nothing more. */
+  function taskRow(x) {
+    var li = el('li', 'task');
+    if (taskRank(x) < 4) add(li, el('span', 'pill' + (x.priority === 'P1' ? ' act' : ''), 'Priority ' + x.priority.slice(1)));
+    add(li, el('span', 'tt', plain(x.title || '(no title)')));
+    return li;
+  }
+
+  function taskFile(lines) {
+    return lines.length && lines[0].list ? base(lines[0].list) : (HOME.tasks && HOME.tasks.lists && HOME.tasks.lists[0] ? base(HOME.tasks.lists[0]) : 'TASKS.md');
+  }
+
+  /* The footer bar every page of the home's own ends with (section 15): the logo, where the
+     numbers were read and when, then Guides and Report a problem. */
+  function drawFoot(node, read) {
+    if (!node) return;
+    node.textContent = '';
+    var logo = el('span', 'pk-logo');
+    logo.setAttribute('role', 'img');
+    logo.setAttribute('aria-label', 'Moxley');
+    var g = el('a', null, 'Guides');
+    g.href = GUIDES;
+    g.dataset.guides = '1';
+    var r = el('button', null, 'Report a problem');
+    r.type = 'button';
+    r.dataset.report = '1';
+    add(node, logo, el('span', 'pk-foot-read', read), g, r);
+  }
+
+  /* The open tasks window (section 15): one project's open tasks over the page, from the data the
+     home already holds. It opens from a card's Tasks button, from the default dashboard's, and
+     from a project's own page. */
+  var tw = { box: null, opener: null };
+
+  function twOpen(p) {
+    twClose();
+    tw.opener = document.activeElement;
+    var t = p.tasks || { open: 0, lines: [] };
+    var lines = taskLines(t);
+    var n = t.open || 0;
+    var box = el('div', 'tw');
+    var scrim = el('div', 'tw-scrim');
+    scrim.dataset.twclose = '1';
+    var win = el('div', 'tw-win');
+    win.setAttribute('role', 'dialog');
+    win.setAttribute('aria-modal', 'true');
+    win.setAttribute('aria-label', shownName(p) + ', open tasks');
+    var x = el('button', 'ghost', 'Close');
+    x.type = 'button';
+    x.dataset.twclose = '1';
+    add(win, add(el('div', 'tw-top'), el('h2', null, shownName(p) + ' \u00b7 ' + n + (n === 1 ? ' open task' : ' open tasks')), el('span', 'sp'), x));
+    var ul = el('ul', 'list');
+    if (!lines.length) ul.appendChild(noneRow(NO_TASKS));
+    else lines.forEach(function (l) { ul.appendChild(taskRow(l)); });
+    var body = add(el('div', 'tw-body'), ul);
+    if (n > lines.length && lines.length) add(body, el('div', 'src', 'Showing ' + lines.length + ' of ' + n + '. Every priority 1 task is shown.'));
+    add(win, body);
+    var foot = add(el('div', 'tw-foot'), el('div', 'src', 'from ' + taskFile(lines)));
+    if (p.path && p.id) add(foot, claudeButton(el('a', 'btn', 'Open in Claude'), p.id));
+    add(win, foot);
+    add(box, scrim, win);
+    document.body.appendChild(box);
+    tw.box = box;
+    if (x.focus) x.focus();
+  }
+
+  function twClose() {
+    var box = tw.box;
+    if (!box) return false;
+    tw.box = null;
+    box.remove();
+    if (tw.opener && tw.opener.focus) tw.opener.focus();
+    tw.opener = null;
+    return true;
+  }
+
+  /* A project or construction item by its page id, or null. */
+  function projectById(id) {
+    var all = ((HOME && HOME.projects) || []).concat((HOME && HOME.construction_projects && HOME.construction_projects.items) || []);
+    for (var i = 0; i < all.length; i++) if (all[i].id === id) return all[i];
+    return null;
+  }
+
+  /* A button on a project's own page (section 15). onFrameMessage has checked where the message
+     came from; this checks its shape, that the word is one of the three, and that the person has
+     just clicked. */
+  function pageAct(id, d) {
+    if (!d || typeof d !== 'object' || d.type !== 'moxley-page' || d.v !== 1) return;
+    if (typeof d.act !== 'string' || PAGE_ACTS.indexOf(d.act) < 0 || !/^[0-9a-f]{12}$/.test(id)) return;
+    if (!personActed()) return;
+    if (d.act === 'tasks') {
+      var p = projectById(id);
+      if (p) twOpen(p);
+      return;
+    }
+    act(d.act, { id: id });
+  }
+
   /* The default dashboard. JOB is the construction card it belongs to, or nothing. */
   function drawProject(p, job) {
-    $('#pbackT').textContent = job ? 'Construction' : 'Projects';
-    $('#pback').href = job ? '#construction' : '#projects';
+    state.shown = p;
     $('#pkind').textContent = job ? 'Construction' + (job.stage ? ' \u00b7 ' + job.stage : '') : 'Project';
     $('#pname').textContent = shownName(p);
-    $('#phero').textContent = headline(p);
+    var seen = updatedDays(p);
+    $('#pfacts').textContent = (seen != null ? ' \u00b7 ' + ago(seen) : '') + ' \u00b7 numbers read ' + readAt();
+    /* the status line says what the project's card says, so the two never disagree */
+    $('#phero').textContent = cardLine(p).text || headline(p);
     var c = p.continuity;
-    var status = c && c.status;
-    $('#pstate').textContent = status ? plain(status) : '';
-    $('#pstate').hidden = !status;
     var tab = job ? null : tabOf(p);
     var moved = drawTop(p, tab);
-    /* the button sits in the "What needs you" box; with no box it sits beside the headline */
+    /* the title row holds the buttons: Open in Claude, Folder, Tasks */
     var cl = $('#pclaude');
-    if (p.path && p.id && !$('#ptop .needs')) { claudeButton(cl, p.id); cl.hidden = false; } else { cl.removeAttribute('href'); delete cl.dataset.claude; cl.hidden = true; }
+    if (p.path && p.id) { claudeButton(cl, p.id); cl.hidden = false; } else { cl.removeAttribute('href'); delete cl.dataset.claude; cl.hidden = true; }
     var fo = $('#pfolder');
     fo.dataset.id = p.id || '';
     fo.hidden = !p.id;
+    drawFoot($('#jfoot'), 'Read from the ' + shownName(p) + ' folder \u00b7 ' + fmtTime(HOME.generated_at));
 
     var cards = $('#pcards');
     cards.textContent = '';
@@ -1099,21 +1293,10 @@
     var tk = listCard('Open tasks', t.open);
     /* Each row is the priority and what the task is, nothing more. Priority 1 first, tasks
        with no priority last; within a priority the list's own order stays. */
-    var rank = function (x) { return { P1: 1, P2: 2, P3: 3 }[x.priority] || 4; };
-    var lines = (t.lines || []).map(function (x, i) { return [x, i]; })
-      .sort(function (a, b) { return rank(a[0]) - rank(b[0]) || a[1] - b[1]; })
-      .map(function (p) { return p[0]; });
-    if (!lines.length) tk.list.appendChild(noneRow('No open tasks. To add one, tell Claude: "add a task".'));
-    else {
-      fillList(tk.list, lines.map(function (x) {
-        var li = el('li', 'task');
-        if (rank(x) < 4) add(li, el('span', 'pill' + (x.priority === 'P1' ? ' act' : ''), 'Priority ' + x.priority.slice(1)));
-        add(li, el('span', 'tt', plain(x.title || '(no title)')));
-        return li;
-      }), FIRST_TASKS, t.open, true);
-    }
-    var listFile = lines.length && lines[0].list ? base(lines[0].list) : (HOME.tasks && HOME.tasks.lists && HOME.tasks.lists[0] ? base(HOME.tasks.lists[0]) : 'TASKS.md');
-    tk.src('from ' + listFile);
+    var lines = taskLines(t);
+    if (!lines.length) tk.list.appendChild(noneRow(NO_TASKS));
+    else fillList(tk.list, lines.map(taskRow), FIRST_TASKS, t.open, true);
+    tk.src('from ' + taskFile(lines));
     cards.appendChild(tk.card);
 
     cards.appendChild(fileCard('Latest files', fl.outputs, 'outputs/', 'No files saved yet. To add one, tell Claude: "save this to the project".', true));
@@ -1262,7 +1445,7 @@
     add(kv, el('dt', null, 'Help'), add(el('dd'), help));
 
     var from = b.hq ? (b.layout === 'hq' ? base(b.hq) + '/context' : base(b.hq)) + ' and the installed plugins' : 'the installed plugins';
-    $('#sfoot').textContent = 'Read from ' + from + ' · read ' + fmtTime(HOME.generated_at);
+    drawFoot($('#sfoot'), 'Read from ' + from + ' \u00b7 ' + fmtTime(HOME.generated_at));
   }
 
   /* ---------------------------------------------------------------- menu */
@@ -1673,6 +1856,8 @@
     if (e.origin !== 'null') return;
     if (!state.framePage || typeof state.frameKey !== 'string') return;
     var key = state.frameKey.split('|');
+    /* project|<project id>: a project's own page and its three buttons (section 15) */
+    if (key.length === 2 && key[0] === 'project') return pageAct(key[1], e.data);
     /* shared|<entry>|<module> (section 7) or own|<entry>|<add-on> (a `show: own` entry's page) */
     if (key.length !== 3 || (key[0] !== 'shared' && key[0] !== 'own') || !/^[0-9a-f]{12}$/.test(key[1])) return;
     var d = e.data;
@@ -1694,7 +1879,10 @@
       /* A page from the business folder runs with no origin of its own, so a message aimed at an
          address never reaches it: it gets "*", and the message carries only the look. */
       var origin = state.framePage ? '*' : new URL(state.frameSrc).origin;
-      f.contentWindow.postMessage({ type: 'merlin-home', v: 1, look: SETTINGS.look }, origin);
+      var msg = { type: 'merlin-home', v: 1, look: SETTINGS.look };
+      /* a project's own page shows its buttons only once the home says which it takes (section 15) */
+      if (state.framePage && /^project\|[^|]+$/.test(state.frameKey || '')) msg.buttons = PAGE_ACTS.slice();
+      f.contentWindow.postMessage(msg, origin);
     } catch (e) { /* the frame is gone or on an address that takes no message */ }
   }
 
@@ -3628,6 +3816,9 @@
 
   function ownFrame(id, name) {
     openFrame('project|' + id, { name: name, page: DASH[id] }, false, null, true);
+    /* once the page has loaded it is told the look again, and which buttons the home takes */
+    var f = $('#framewrap iframe');
+    if (f && f.addEventListener) f.addEventListener('load', function () { if ($('#framewrap iframe') === f) tellFrame(); });
   }
 
   /* Its script runs first (section 14). "turn" moves on whenever a frame closes, so an answer that
@@ -3762,6 +3953,7 @@
       CARD_KEY.test(parts[2]) ? parts[2] : null;
     if (!postKey && pv.open) pvClose(true);
     closePop();
+    twClose();
     drawSharedBar(null);
 
     if (sh) {
@@ -3869,6 +4061,7 @@
     showView('projects');
     $('#heroLine').textContent = 'Could not read your business folder.';
     $('#plead').textContent = 'Ask Claude to open your Moxley home again.';
+    $('#plead').hidden = false;
     $('#ptools').hidden = true;
     $('#newproj').hidden = true;
   }
@@ -3888,7 +4081,7 @@
 
     var now = new Date();
     $('#dateLine').textContent = DAYS[now.getDay()] + ' · ' + MONTHS[now.getMonth()] + ' ' + now.getDate() + ', ' + now.getFullYear() + ' · ' + ((HOME.business && HOME.business.name) || '');
-    $('#pfoot').textContent = 'Read from manifest.yaml, each project\'s CONTINUITY.md and TASKS.md · read ' + fmtTime(HOME.generated_at);
+    drawFoot($('#pfoot'), 'Read from your project folders \u00b7 ' + fmtTime(HOME.generated_at));
     drawMenu();
     drawShared();
     drawSettings();
@@ -3931,6 +4124,7 @@
       var id = this.dataset.id;
       if (id) act('open_folder', { id: id });
     });
+    if ($('#ptasks')) $('#ptasks').addEventListener('click', function () { if (state.shown) twOpen(state.shown); });
     $('#preGo').addEventListener('click', function () { openAddress(this.dataset.url); });
     $('#sellGo').addEventListener('click', function () { openAddress(this.dataset.url); });
     $('#sellAud').addEventListener('click', function (e) {
@@ -3950,6 +4144,7 @@
     document.addEventListener('keydown', function (e) {
       if (e.key !== 'Escape') return;
       if (zvClose()) return;
+      if (twClose()) return;
       if (gwClose()) return;
       closePop();
       if (pv.open) pvClose();
@@ -3980,6 +4175,17 @@
         m.textContent = card.classList.contains('open') ? 'Show less' : 'Show all';
         return;
       }
+      if (e.target.closest('[data-twclose]')) { e.preventDefault(); twClose(); return; }
+      var fb = e.target.closest('[data-folder]');
+      if (fb) { e.preventDefault(); act('open_folder', { id: fb.dataset.folder }); return; }
+      var tb = e.target.closest('[data-tasks]');
+      if (tb) {
+        e.preventDefault();
+        var tp = findProject(tb.dataset.tasks);
+        if (tp) twOpen(tp);
+        return;
+      }
+      if (e.target.closest('[data-report]')) { e.preventDefault(); openAddress(REPORT); return; }
       var cb = e.target.closest('[data-claude]');
       if (cb) {
         e.preventDefault();

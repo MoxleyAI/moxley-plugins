@@ -1,0 +1,142 @@
+/* Moxley page kit: the parts every page in the Moxley home shares.
+   The column, the title row, the status line, the tab row, the number boxes, the What needs you
+   box and the footer bar. Nothing else belongs in this file.
+
+   Three kinds of page use it. The home links this file. A project's own page carries this text
+   inside its one file, because such a page has to stay self-contained. An add-on ships a copy.
+
+   Every class starts with pk- and every name starts with --pk-, so nothing here meets a rule a
+   page already has. The one shared name is --page-max-app, the width of a page inside Moxley.
+   Colour values copy the app layer of the design system. Dark is the default look; light is
+   switched on with data-mode="light" on <html>, as in the home. */
+:root{--page-max-app:1280px;
+  --pk-ink:#edf1e9;--pk-muted:#b7c2d6;--pk-faint:#8494ad;--pk-rule:#283b5c;--pk-rule-soft:#1a2843;
+  --pk-where:#a5c2ff;--pk-act:#b9e84b;--pk-focus:#c2d5ff;
+  --pk-tile:rgba(4,8,15,.55);--pk-frame-bg:linear-gradient(170deg,rgba(24,40,70,.46),rgba(9,17,31,.34));--pk-frame-edge:rgba(165,194,255,.24);
+  --pk-card-bg:linear-gradient(180deg,rgba(30,46,78,.40),rgba(14,24,44,.26));--pk-card-edge:rgba(255,255,255,.14);
+  --pk-card-light:inset 0 1px 0 rgba(255,255,255,.22),inset 0 0 0 .5px rgba(255,255,255,.06);
+  --pk-pill-edge:rgba(185,232,75,.45);--pk-pill-fg:#b9e84b;
+  --pk-raise-bg:linear-gradient(180deg,#22365a,#182a47);--pk-raise-edge:#3a5480;--pk-raise-foot:#2c4166;--pk-raise-top:rgba(255,255,255,.14);
+  --pk-raise-drop:0 1px 2px rgba(0,0,0,.3),0 4px 10px -5px rgba(0,0,0,.55);
+  --pk-next-wash:linear-gradient(180deg,rgba(185,232,75,.06),rgba(185,232,75,.01));--pk-next-fill:linear-gradient(#111e35,#0c1729);
+  --pk-next-edge:linear-gradient(120deg,rgba(212,247,116,.95) 0%,rgba(185,232,75,.9) 38%,rgba(165,194,255,.7) 100%);
+  --pk-next-halo:0 0 22px -7px rgba(185,232,75,.48),0 0 40px -16px rgba(165,194,255,.32);
+  --pk-next-halo-hover:0 0 26px -5px rgba(185,232,75,.6),0 0 46px -14px rgba(165,194,255,.45);--pk-next-fg:#f3f7ec;
+  --pk-ui:'Inter',system-ui,-apple-system,sans-serif;--pk-label:'JetBrains Mono','SF Mono',ui-monospace,monospace;
+  --pk-logo:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-12 -46 728.3 158' role='img' aria-label='Moxley'%3E%3Cg fill='%23edf1e9'%3E%3Cpath transform='translate(0,0)' d='M0,0L20.782,0L54.7,76.549L88.618,0L109.4,0L109.4,100L90.4,100L90.4,42.88L65.091,100L44.309,100L19,42.88L19,100L0,100Z'/%3E%3Cpath transform='translate(155.4,0)' fill-rule='evenodd' d='M0,50A50,50 0 1 0 100,50A50,50 0 1 0 0,50ZM19,50A31,31 0 1 0 81,50A31,31 0 1 0 19,50Z'/%3E%3Cpath transform='translate(297.4,0)' d='M27.265,54.837L39.53,75.154L24.53,100L0,100ZM57.635,54.837L84.9,100L60.37,100L45.37,75.154Z'/%3E%3Cpath transform='translate(432.3,0)' d='M0,0L19,0L19,81L54,81L54,100L0,100Z'/%3E%3Cpath transform='translate(522.3,0)' d='M0,0L56,0L56,19L19,19L19,40.5L48,40.5L48,59.5L19,59.5L19,81L56,81L56,100L0,100Z'/%3E%3Cpath transform='translate(620.3,0)' d='M0,0L21.738,0L42,36.448L62.262,0L84,0L51.5,58.463L51.5,100L32.5,100L32.5,58.463Z'/%3E%3C/g%3E%3Cg fill='%23A3FF12'%3E%3Cpath transform='translate(297.4,0)' d='M4.83,8L29.36,8L42.45,29.684L80.896,-34L105.426,-34L42.45,70.316Z'/%3E%3C/g%3E%3C/svg%3E")}
+html[data-mode="light"]{
+  --pk-ink:#0b1425;--pk-muted:#374762;--pk-faint:#5d6c85;--pk-rule:#cfd8e8;--pk-rule-soft:#e1e7f2;
+  --pk-where:#2f5bb7;--pk-act:#2f5bb7;--pk-focus:#2f5bb7;
+  --pk-tile:rgba(255,255,255,.78);--pk-frame-bg:linear-gradient(170deg,rgba(255,255,255,.46),rgba(255,255,255,.26));--pk-frame-edge:rgba(255,255,255,.95);
+  --pk-card-bg:linear-gradient(180deg,rgba(255,255,255,.74),rgba(255,255,255,.46));--pk-card-edge:rgba(255,255,255,.95);
+  --pk-card-light:inset 0 1px 0 #ffffff,0 0 0 1px rgba(11,20,37,.05);
+  --pk-pill-edge:rgba(47,91,183,.40);--pk-pill-fg:#2f5bb7;
+  --pk-raise-bg:linear-gradient(180deg,#ffffff,#f3f6fb);--pk-raise-edge:#c1cbdc;--pk-raise-foot:#b3bfd3;--pk-raise-top:rgba(255,255,255,1);
+  --pk-raise-drop:0 1px 2px rgba(11,20,37,.08),0 4px 10px -5px rgba(11,20,37,.20);
+  --pk-next-wash:linear-gradient(#f6fbe9,#f6fbe9);--pk-next-fill:linear-gradient(#f6fbe9,#f6fbe9);
+  --pk-next-edge:linear-gradient(120deg,#9cc93a 0%,#9cc93a 38%,#2f5bb7 100%);
+  --pk-next-halo:0 0 18px -8px rgba(156,201,58,.55),0 0 32px -16px rgba(47,91,183,.35);
+  --pk-next-halo-hover:0 6px 20px -6px rgba(47,91,183,.45),0 0 22px -8px rgba(156,201,58,.6);--pk-next-fg:#0b1425;
+  --pk-logo:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-12 -46 728.3 158' role='img' aria-label='Moxley'%3E%3Cdefs%3E%3Cfilter id='moxley-shadow' x='-30%25' y='-30%25' width='160%25' height='160%25'%3E%3CfeDropShadow dx='0' dy='2' stdDeviation='3' flood-color='%230b1425' flood-opacity='0.35'/%3E%3C/filter%3E%3C/defs%3E%3Cg fill='%2318263e'%3E%3Cpath transform='translate(0,0)' d='M0,0L20.782,0L54.7,76.549L88.618,0L109.4,0L109.4,100L90.4,100L90.4,42.88L65.091,100L44.309,100L19,42.88L19,100L0,100Z'/%3E%3Cpath transform='translate(155.4,0)' fill-rule='evenodd' d='M0,50A50,50 0 1 0 100,50A50,50 0 1 0 0,50ZM19,50A31,31 0 1 0 81,50A31,31 0 1 0 19,50Z'/%3E%3Cpath transform='translate(297.4,0)' d='M27.265,54.837L39.53,75.154L24.53,100L0,100ZM57.635,54.837L84.9,100L60.37,100L45.37,75.154Z'/%3E%3Cpath transform='translate(432.3,0)' d='M0,0L19,0L19,81L54,81L54,100L0,100Z'/%3E%3Cpath transform='translate(522.3,0)' d='M0,0L56,0L56,19L19,19L19,40.5L48,40.5L48,59.5L19,59.5L19,81L56,81L56,100L0,100Z'/%3E%3Cpath transform='translate(620.3,0)' d='M0,0L21.738,0L42,36.448L62.262,0L84,0L51.5,58.463L51.5,100L32.5,100L32.5,58.463Z'/%3E%3C/g%3E%3Cg fill='%23A3FF12' filter='url(%23moxley-shadow)'%3E%3Cpath transform='translate(297.4,0)' d='M4.83,8L29.36,8L42.45,29.684L80.896,-34L105.426,-34L42.45,70.316Z'/%3E%3C/g%3E%3C/svg%3E")}
+
+/* ---------- the column ----------
+   One width for the menu bar and for every page: at most --page-max-app, centred, with 16px left
+   free on each side of a narrow window. The column has no side padding of its own. */
+.pk-col{box-sizing:border-box;max-width:var(--page-max-app);width:calc(100% - 32px);margin-left:auto;margin-right:auto}
+/* A page that is a whole document of its own, shown in the home's frame, puts pk-page on <body>.
+   Its own body padding goes. Where the frame's scroll bar takes up room, plain centring would put
+   the page half a scroll bar left of the menu bar, so the left edge is counted from the full
+   width of the frame, which is the width the menu bar is centred in. */
+body.pk-page{margin:0;padding:24px 0 40px}
+body.pk-page .pk-col{margin-left:max(16px,calc((100vw - var(--page-max-app)) / 2))}
+
+/* ---------- the title row ----------
+   The name once, a line of small facts under it, the buttons on the right. On a narrow screen
+   the buttons wrap under the name. */
+.pk-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 18px}
+.pk-head>:first-child{min-width:0}
+.pk-title{margin:0;font:600 24px/1.2 var(--pk-ui);letter-spacing:-.025em;color:var(--pk-ink);overflow-wrap:anywhere}
+.pk-meta{margin:3px 0 0;font:400 12.5px/1.5 var(--pk-ui);color:var(--pk-faint);overflow-wrap:anywhere}
+.pk-acts{display:flex;flex-wrap:wrap;gap:8px}
+.pk-acts[hidden],.pk-btn[hidden]{display:none}
+/* A button is raised: a solid fill, a lit top edge, a slightly darker bottom edge, a soft drop. */
+.pk-btn{-webkit-appearance:none;appearance:none;box-sizing:border-box;margin:0;display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 12px;
+  border-radius:9px;font:500 12.5px/1 var(--pk-ui);color:var(--pk-ink);white-space:nowrap;text-decoration:none;cursor:pointer;
+  background:var(--pk-raise-bg);border:1px solid var(--pk-raise-edge);border-bottom-color:var(--pk-raise-foot);
+  box-shadow:inset 0 1px 0 var(--pk-raise-top),var(--pk-raise-drop);transition:transform .12s,box-shadow .12s,border-color .12s}
+.pk-btn svg{width:14px;height:14px;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;color:var(--pk-where)}
+.pk-btn:hover{transform:translateY(-1px);border-color:var(--pk-where)}
+.pk-btn:active{transform:none;box-shadow:inset 0 1px 0 var(--pk-raise-top)}
+.pk-btn:focus-visible,.pk-tab:focus-visible,.pk-foot a:focus-visible,.pk-foot button:focus-visible{outline:2px solid var(--pk-focus);outline-offset:2px}
+/* The one next-move button of a row: a lime to blue edge. At most one per row. */
+.pk-btn.pk-main{font-weight:600;color:var(--pk-next-fg);border:1.5px solid transparent;
+  background:var(--pk-next-wash) padding-box,var(--pk-next-fill) padding-box,var(--pk-next-edge) border-box;box-shadow:var(--pk-next-halo)}
+.pk-btn.pk-main:hover{border-color:transparent;box-shadow:var(--pk-next-halo-hover)}
+.pk-btn.pk-main:active{box-shadow:var(--pk-next-halo)}
+
+/* ---------- the status line ----------
+   One sentence with a small dot in front. The dot stays beside the first line when it wraps. */
+.pk-status{display:flex;align-items:flex-start;gap:9px;margin:14px 0 0;font:400 14.5px/1.5 var(--pk-ui);color:var(--pk-ink);overflow-wrap:anywhere}
+.pk-status::before{content:"";flex:none;width:8px;height:8px;margin-top:7px;border-radius:50%;background:var(--pk-act)}
+
+/* ---------- the tab row ----------
+   Flat. The open tab gets a 2px line under it, never a border or a fill. Tabs that do not fit
+   scroll sideways inside the row. */
+.pk-tabs{display:flex;gap:0;margin:16px 0 0;border-bottom:1px solid var(--pk-rule-soft);overflow-x:auto;scrollbar-width:none}
+.pk-tabs::-webkit-scrollbar{display:none}
+.pk-tab{-webkit-appearance:none;appearance:none;flex:none;margin:0;padding:8px 13px;border:0;border-radius:0;background:transparent;
+  font:500 12px/1.5 var(--pk-ui);color:var(--pk-muted);white-space:nowrap;text-decoration:none;cursor:pointer}
+.pk-tab:hover{color:var(--pk-ink)}
+.pk-tab[aria-current="page"],.pk-tab[aria-selected="true"]{color:var(--pk-ink);box-shadow:inset 0 -2px 0 var(--pk-where)}
+
+/* ---------- the number boxes and the What needs you box ----------
+   A soft frame holds a row of number boxes, then the What needs you box. Three boxes fill the
+   row as four do, so a number a page does not have is left out, never shown as a zero. */
+.pk-frame{display:grid;gap:16px;margin-top:18px;padding:16px;border-radius:16px;border:1px solid var(--pk-frame-edge);background:var(--pk-frame-bg);
+  backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px)}
+.pk-tiles{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:12px}
+.pk-tile{display:flex;flex-direction:column;min-width:0;min-height:112px;padding:13px 14px 14px;border-radius:12px;border:1px solid var(--pk-rule-soft);background:var(--pk-tile)}
+.pk-label{font:400 10.5px/1.5 var(--pk-label);letter-spacing:.14em;text-transform:uppercase;color:var(--pk-faint)}
+.pk-num{margin-top:8px;font:600 28px/1.15 var(--pk-ui);letter-spacing:-.03em;font-variant-numeric:tabular-nums;color:var(--pk-ink);overflow-wrap:anywhere}
+.pk-sub{margin-top:2px;font:400 12.5px/1.5 var(--pk-ui);color:var(--pk-muted)}
+.pk-meter{height:15px;margin-top:auto;padding-top:10px;background:linear-gradient(var(--pk-rule-soft),var(--pk-rule-soft)) left bottom/100% 5px no-repeat}
+.pk-meter i{display:block;height:5px;border-radius:9px;background:var(--pk-where)}
+.pk-needs{display:flex;flex-direction:column;min-width:0;padding:14px 16px 16px;border-radius:12px;border:1px solid var(--pk-card-edge);background:var(--pk-card-bg);box-shadow:var(--pk-card-light)}
+.pk-needs-head{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-bottom:6px}
+.pk-needs-head h2{margin:0;font:600 15px/1.4 var(--pk-ui);letter-spacing:-.01em;color:var(--pk-ink)}
+/* A pill is something to read, never something to click. */
+.pk-pill{display:inline-flex;align-items:center;gap:5px;padding:2px 7px;border-radius:99px;border:1px solid var(--pk-pill-edge);color:var(--pk-pill-fg);
+  font:400 9.5px/1.5 var(--pk-label);letter-spacing:.1em;text-transform:uppercase;white-space:nowrap}
+.pk-pill::before{content:"";width:5px;height:5px;border-radius:50%;background:currentColor}
+.pk-needs ol{list-style:none;margin:0 0 14px;padding:0;counter-reset:pk}
+.pk-needs li{counter-increment:pk;position:relative;padding:9px 0 9px 30px;border-top:1px solid var(--pk-rule-soft);
+  font:400 13.5px/1.55 var(--pk-ui);color:var(--pk-muted);overflow-wrap:anywhere}
+.pk-needs li:first-child{border-top:0}
+.pk-needs li::before{content:counter(pk);position:absolute;left:0;top:9px;width:20px;height:20px;border-radius:6px;border:1px solid var(--pk-rule);
+  font:400 10.5px/19px var(--pk-label);text-align:center;color:var(--pk-faint)}
+.pk-needs li b{font-weight:600;color:var(--pk-ink)}
+.pk-needs .pk-btn{align-self:flex-start}
+
+/* ---------- the footer bar ----------
+   The logo, the add-on's name if the page belongs to one, then where the numbers were read and
+   when, then the links. The same on every page. The logo is the drawn file, never typed letters. */
+.pk-foot{box-sizing:border-box;display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;min-height:46px;margin-top:32px;padding:10px 16px;border-radius:12px;
+  border:1px solid var(--pk-frame-edge);background:var(--pk-frame-bg);font:400 12px/1.5 var(--pk-ui);color:var(--pk-faint)}
+.pk-logo{flex:none;display:block;width:112px;height:24px;background:var(--pk-logo) left center/contain no-repeat}
+.pk-foot-product{font:500 12.5px/1.5 var(--pk-ui);color:var(--pk-muted)}
+.pk-foot-read{margin-left:auto;overflow-wrap:anywhere}
+.pk-foot a,.pk-foot button{-webkit-appearance:none;appearance:none;margin:0;padding:0;border:0;background:none;font:500 12px/1.5 var(--pk-ui);color:var(--pk-where);text-decoration:none;white-space:nowrap;cursor:pointer}
+.pk-foot a:hover,.pk-foot button:hover{text-decoration:underline}
+
+/* ---------- narrow screens ---------- */
+@media (max-width:760px){
+  .pk-tiles{grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .pk-num{font-size:22px}
+  .pk-frame{padding:12px;gap:12px}
+}
+@media (max-width:560px){
+  body.pk-page{padding-bottom:32px}
+  .pk-foot-read{margin-left:0;flex-basis:100%;order:3}
+  .pk-foot a,.pk-foot button{order:4}
+}
+@media (prefers-reduced-motion:reduce){.pk-btn{transition:none}.pk-btn:hover{transform:none}}

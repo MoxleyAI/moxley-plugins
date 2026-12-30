@@ -88,6 +88,14 @@ The JSON document (dates are YYYY-MM-DD, times are local YYYY-MM-DDTHH:MM:SS):
                   add-on has one),
       "dashboard": null or {"file": the page file's own name}: the project's own dashboard page,
                  from the manifest entry's `dashboard:` line (see below), never a path,
+      "line": {"text", "from", "date"}: the one sentence the project's card shows. From "page" it
+                 is what the project's own dashboard page states about itself, in
+                 <meta name="moxley-status" content="..."> within the page's first 16 KB, with
+                 "date" the day that page was written (YYYY-MM-DD). From "tasks" it is made from
+                 the task counts ("6 open tasks. None is priority 1.") and "date" is null: a
+                 project with no page, a page with no such tag, or one that could not be read in
+                 time. The sentence is kept in memory until the page's size or saved time
+                 changes. A construction item carries "line" too, always from "tasks",
       "dashboard_build": bool, true when the entry also names a script that writes that page and
                  the line passes every check (`dashboard_build:`, see below),
       "brief": null or {"file": "brief.md", "purpose", "does", "not_for", "rule"}: each the first
@@ -250,12 +258,14 @@ never hands the server a path.
 import argparse
 import datetime
 import hashlib
+import html
 import importlib.util
 import json
 import os
 import re
 import stat
 import sys
+import threading
 import time
 import unicodedata
 from urllib.parse import urlsplit
@@ -879,6 +889,111 @@ def read_page_file(path, checked, limit=None):
     except (OSError, ValueError):
         return None
     return body if len(body) <= limit else None
+
+
+# ------------------------------------------------------------------ the sentence on a project's card
+
+STATUS_READ = 16 * 1024   # bytes: a page states its sentence near the top, before its fonts
+STATUS_MAX = 200          # characters: the most a card's sentence holds
+STATUS_SECONDS = JOB_SCAN_SECONDS   # the most one read of the home spends on these, like the job search
+STATUS_KEEP = 256         # pages whose sentence is kept between reads
+STATUS_NAME = 'moxley-status'
+_META_RE = re.compile(r'<meta\b[^>]*>', re.I)
+_ATTR_RE = re.compile(r"""([A-Za-z][\w:-]*)\s*=\s*(?:"([^"]*)"|'([^']*)')""")
+_UNSEEN_RE = re.compile('[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069]')
+_STATUS = {}              # real path -> ((size, saved time), sentence or None), in memory only
+
+
+def page_status_text(text):
+    """The sentence a page states about itself, <meta name="moxley-status" content="...">, read
+    from TEXT, the start of the page: the first such tag counts. One line, at most STATUS_MAX
+    characters, or None when there is no such tag or it says nothing."""
+    for m in _META_RE.finditer(text):
+        attrs = {}
+        for a in _ATTR_RE.finditer(m.group(0)):
+            attrs.setdefault(a.group(1).lower(), a.group(2) if a.group(2) is not None else a.group(3))
+        if (attrs.get('name') or '').strip().lower() != STATUS_NAME:
+            continue
+        said = ' '.join(_UNSEEN_RE.sub(' ', html.unescape(attrs.get('content') or '')).split())
+        if not said:
+            return None
+        return said if len(said) <= STATUS_MAX else said[:STATUS_MAX - 1].rstrip() + '\u2026'
+    return None
+
+
+def _read_start(path, checked, limit):
+    """The first LIMIT bytes of the page at PATH, or None, opened as read_page_file opens a page:
+    no link followed in its last part, a regular file, and the very file that was checked."""
+    flags = os.O_RDONLY | getattr(os, 'O_NOFOLLOW', 0) | getattr(os, 'O_NONBLOCK', 0) \
+        | getattr(os, 'O_BINARY', 0) | getattr(os, 'O_NOCTTY', 0)
+    try:
+        fd = os.open(path, flags)
+    except (OSError, ValueError):
+        return None
+    try:
+        with os.fdopen(fd, 'rb') as fh:
+            st = os.fstat(fh.fileno())
+            if not stat.S_ISREG(st.st_mode):
+                return None
+            if os.name != 'nt' and (st.st_dev, st.st_ino) != (checked.st_dev, checked.st_ino):
+                return None
+            return fh.read(limit)
+    except (OSError, ValueError):
+        return None
+
+
+def page_status(path, checked, seconds=STATUS_SECONDS):
+    """The sentence the dashboard page at PATH states about itself, or None. CHECKED is the stat
+    taken when the path passed every check. Only the first STATUS_READ bytes are read, so a page
+    of any size costs the same, and the read gets at most SECONDS: a file a sync program is still
+    fetching gives None this time and is tried again on the next read. The answer is kept in
+    memory until the file's size or saved time changes. Never raises."""
+    try:
+        mark = (checked.st_size, getattr(checked, 'st_mtime_ns', None) or checked.st_mtime)
+        kept = _STATUS.get(path)
+        if kept and kept[0] == mark:
+            return kept[1]
+        if seconds <= 0:
+            return None
+        box = []
+        t = threading.Thread(target=lambda: box.append(_read_start(path, checked, STATUS_READ)))
+        t.daemon = True
+        t.start()
+        t.join(seconds)
+        if not box or box[0] is None:
+            return None
+        said = page_status_text(box[0].decode('utf-8', errors='replace'))
+        if len(_STATUS) >= STATUS_KEEP:
+            _STATUS.clear()
+        _STATUS[path] = (mark, said)
+        return said
+    except Exception:
+        return None
+
+
+def made_sentence(tasks):
+    """The sentence for a project with no page of its own, made from its live task counts."""
+    t = tasks or {}
+    n, p1 = t.get('open') or 0, t.get('p1') or 0
+    if not t.get('found'):
+        return 'No task list yet.'
+    if not n:
+        return 'No open tasks.'
+    first = '1 open task.' if n == 1 else '%d open tasks.' % n
+    if not p1:
+        return first + (' It is not priority 1.' if n == 1 else ' None is priority 1.')
+    if p1 == n:
+        return first + (' It is priority 1.' if n == 1 else ' All are priority 1.')
+    return first + (' 1 is priority 1.' if p1 == 1 else ' %d are priority 1.' % p1)
+
+
+def card_line(tasks, page=None, said=None):
+    """What a project's card says, {"text", "from", "date"}: the sentence its own dashboard page
+    states (from "page", with the day that page was written, so a card can say when the sentence
+    is older than today), else one made from its task counts (from "tasks", date null)."""
+    if page and said:
+        return {'text': said, 'from': 'page', 'date': _iso_date(page[1].st_mtime)}
+    return {'text': made_sentence(tasks), 'from': 'tasks', 'date': None}
 
 
 # ------------------------------------------------------------------ folders shared with this person
@@ -2107,8 +2222,11 @@ def read_home(folder, addons_file=None, now=None, job_seconds=JOB_SCAN_SECONDS):
     build_lines = project_fields(_text, 'dashboard_build', lower=False)
 
     projects = []
+    said = {}
+    status_end = time.monotonic() + STATUS_SECONDS
     for pname, path in listed_projects(business, dp['manifest'], projects_raw):
         page = _page_file_stat(path, dash_lines[pname]) if pname in dash_lines else None
+        said[pname] = (page, page_status(page[0], page[1], status_end - time.monotonic())) if page else (None, None)
         projects.append({'id': page_id(path), 'name': pname, 'path': path, 'exists': os.path.isdir(path),
                          'has_job_json': os.path.isfile(os.path.join(path, 'job.json')),
                          'shown': shown_name(pname), 'starter': is_starter(pname),
@@ -2128,6 +2246,7 @@ def read_home(folder, addons_file=None, now=None, job_seconds=JOB_SCAN_SECONDS):
     has_list = lambda n: any(owner is None or owner == n for _path, owner in lists)
     for p in projects:
         _fill_record(p, by.get(p['name'], []), has_list(p['name']), now)
+        p['line'] = card_line(p['tasks'], *said[p['name']])
 
     jobs = {'items': [], 'truncated': False, 'timed_out': False, 'limit': JOB_SCAN_LIMIT, 'depth': JOB_SCAN_DEPTH}
     if layout != 'ambiguous' and os.path.isdir(business):
@@ -2140,6 +2259,7 @@ def read_home(folder, addons_file=None, now=None, job_seconds=JOB_SCAN_SECONDS):
     job_tasks, _t, _u = tasks_by_project([j['name'] for j in jobs['items']], lists, reg)
     for j in jobs['items']:
         _fill_record(j, job_tasks.get(j['name'], []), has_list(j['name']), now)
+        j['line'] = card_line(j['tasks'])
         del j['exists']
 
     installed = read_plugins(business, [p['path'] for p in projects if p['exists']])
