@@ -6,10 +6,11 @@ puts a new folder there with every update. A change made in it is lost at the ne
 says so. So Claude is stopped before it makes one, also on the user's yes, and is sent to
 moxley:dashboard, which makes a page of the user's own.
 
-WHAT IT STOPS. An Edit, Write or NotebookEdit on a file in such a folder, and a Bash command that writes
-there: > and >>, tee, sed -i, perl -i, cp, mv, ln, rm, touch, mkdir and their like, patch, git, tar and
-unzip into it, and Python, Node, Perl or Ruby code given in the command itself. It follows cd, plain
-variables, for loops, pipes into xargs, $(...), bash -c and here-documents.
+WHAT IT STOPS. An Edit, Write or NotebookEdit on a file in such a folder, and a Bash or PowerShell command
+that writes there: > and >>, tee, sed -i, perl -i, cp, mv, ln, rm, touch, mkdir and their like, patch, git,
+tar and unzip into it, and Python, Node, Perl or Ruby code given in the command itself. It follows cd,
+plain variables, for loops, pipes into xargs, $(...), bash -c and here-documents. PowerShell has its own
+reader, guard_powershell.py.
 
 WHAT IT LETS GO. Reading there, running a script from there, `claude plugin update`, and any write
 anywhere else, a plugin's source folder included. A command that hides where it writes gets past: the
@@ -380,6 +381,12 @@ class Walk:
                 code = body
             if code:
                 Walk(self.paths, self.cwd, self.vars, self.depth + 1).run(code)
+        elif name in ('powershell', 'pwsh'):
+            at = next((i for i, a in enumerate(args) if re.match(r'(?i)\A[-/](c|command)\Z', a)), None)
+            if at is not None:
+                power_walk(self.paths, self.cwd, self.depth + 1).run(' '.join(args[at + 1:]))
+            elif args and not any(re.match(r'(?i)\A[-/](f|file|e|ec|enc\w*)\Z', a) for a in args):
+                power_walk(self.paths, self.cwd, self.depth + 1).run(' '.join(plain[-1:]) or body or '')
         elif name == 'eval':
             Walk(self.paths, self.cwd, self.vars, self.depth + 1).run(' '.join(args))
         elif name == 'xargs':
@@ -472,6 +479,16 @@ class Walk:
             named = [s for s in re.findall(r"""["']([^"'\n]+)["']""", text) + [str(g) for g in given] if re.match(r'[/~]|[A-Za-z]:[\\/]', s)]
             if (self.hit('.') or any(self.hit(s) for s in named)) and all(self.hit(s) for s in named):
                 raise Found('code')
+
+
+def power_walk(paths, cwd, depth=0):
+    """The reader for PowerShell, a file of its own beside this one."""
+    sys.modules.setdefault('guard_files', sys.modules[__name__])
+    here = os.path.split(os.path.abspath(__file__))[0]
+    if here not in sys.path:
+        sys.path.insert(0, here)
+    from guard_powershell import PowerWalk
+    return PowerWalk(paths, cwd, depth=depth)
 
 
 def python_writes(text, given, env, paths):
@@ -615,10 +632,10 @@ def refused(event, home=None, windows=None):
     if tool in ('Edit', 'Write', 'NotebookEdit'):
         path = given.get('file_path') or given.get('notebook_path')
         return isinstance(path, str) and paths.installed(path, cwd)
-    if tool != 'Bash' or not isinstance(given.get('command'), str):
+    if tool not in ('Bash', 'PowerShell') or not isinstance(given.get('command'), str):
         return False
     try:
-        Walk(paths, cwd).run(given['command'])
+        (Walk(paths, cwd) if tool == 'Bash' else power_walk(paths, cwd)).run(given['command'])
     except Found:
         return True
     return False

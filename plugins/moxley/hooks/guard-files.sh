@@ -8,7 +8,7 @@
 
 EVENT=$(cat 2>/dev/null)
 case "$EVENT" in
-  *plugins*) ;;
+  *[Pp]lugins*|*PLUGINS*) ;;
   *) exit 0 ;;
 esac
 HERE="${BASH_SOURCE[0]%/*}"

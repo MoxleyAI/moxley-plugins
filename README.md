@@ -8,6 +8,16 @@ Your files and Moxley's code live in separate places. Updating or removing Moxle
 
 Merlin is the earlier name of Moxley. Keep using it. Merlin tells you in a chat when it is time to move, and shows the steps there. Your files stay where they are. Please do not install Moxley beside it on your own before that.
 
+## If you added Moxley from the Claude directory
+
+You already have the plugin, so skip steps 3 to 5 under "Install in the Claude app".
+
+1. Make your business folder (step 1 below).
+2. Open the Claude app, click the **Code** tab, and open that folder.
+3. Start a new conversation and type `/moxley:setup`.
+
+Updates reach you through the directory. You do not need the catalog address on this page.
+
 ## What you need
 
 - A Mac with the Claude desktop app and a paid Claude plan (Pro or Max).
@@ -37,7 +47,14 @@ On claude.ai you can add the same catalog under **Customize**, **Plugins**, **Ad
 
 ## What runs on your computer
 
-Moxley opens a home page beside your chat: your projects, your notes about yourself and your company, and your settings. To show it, Moxley starts one small program on your computer.
+Moxley runs a few short steps of its own. None of them sends anything to the internet.
+
+- **At the start of a chat** it reads your Moxley settings, checks that your business folder is there and can be written to, and gives Claude its short rules note. When the folder in the plugin's own setting is a new one, it writes that down in a folder named `.merlin` in your home folder.
+- **Once a day** it deletes its own leftover temporary files from the business folder, and only ones older than 24 hours whose finished file is there. Your own files stay.
+- **When you send a message, and when Claude finishes,** it looks in the record Claude keeps of the chat on this computer, to see whether a page Claude opened for you never showed.
+- **Before Claude changes a file or runs a command** it checks that this does not change Moxley's own files. If it would, it stops Claude and says why.
+
+Moxley also opens a home page beside your chat: your projects, your notes about yourself and your company, and your settings. To show it, Moxley starts one small program on your computer.
 
 - It answers only this computer. Nothing on your network or the internet can reach it.
 - It shows the business folder you chose in setup, and nothing else on your computer, except a folder someone shared with you that your Moxley settings file names (see below).

@@ -12,7 +12,7 @@
       "name": "moxley",
       "source": "./plugins/moxley",
       "description": "Moxley: the core plugin.",
-      "version": "1.8.13"
+      "version": "1.8.14"
     },
     {
       "name": "moxley-connect",

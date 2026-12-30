@@ -1,10 +1,24 @@
 {
   "name": "moxley",
-  "version": "1.8.13",
-  "description": "Moxley. The core: your business folder, the always-on rules, setup, tasks, sessions, meetings, email drafts and writing in your own voice.",
+  "version": "1.8.14",
+  "description": "Moxley turns Claude into an assistant for your business: a task list, notes about you and your company, meeting notes, email drafts in your own voice and one folder per project, all kept in a folder on your own computer.",
   "author": {
-    "name": "Moxley"
+    "name": "Moxley",
+    "url": "https://www.moxleyai.com"
   },
+  "homepage": "https://www.moxleyai.com/guides/install-moxley",
+  "repository": "https://github.com/MoxleyAI/moxley-plugins",
+  "privacyPolicyUrl": "https://www.moxleyai.com/privacy",
+  "supportUrl": "https://github.com/MoxleyAI/moxley-plugins/issues",
+  "license": "PolyForm-Internal-Use-1.0.0",
+  "keywords": [
+    "small business",
+    "tasks",
+    "projects",
+    "meetings",
+    "email",
+    "assistant"
+  ],
   "userConfig": {
     "data_dir": {
       "type": "directory",

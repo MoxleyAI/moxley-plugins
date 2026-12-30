@@ -13,8 +13,8 @@
   ],
   "plugins": {
     "moxley": {
-      "version": "1.8.13",
-      "hash": "0d99708d68a8dffa1a06407affeb4b701ef3a1af6af4381cb01c8ecef57c0269",
+      "version": "1.8.14",
+      "hash": "799aeab638c30b019f704399fdc1234f1a247b58a5ef793c5fd1e8e7e00e6581",
       "skills": [
         "about-me-setup",
         "anti-slop",
@@ -31,18 +31,20 @@
         "task-management"
       ],
       "files": {
-        ".claude-plugin/plugin.json": "02cd06072844ac0d5072b98973828d0ded2e23eba65d3c91fc1bf34ef5c002e4",
-        ".codex-plugin/plugin.json": "101fc452a887a22095cb108432e808a6af476dfbf6a40aa8c5b889f087366af6",
+        ".claude-plugin/icon.png": "f6d585f549f2328baa00033d09c6a495c65cde501db3304459e93a4812345fae",
+        ".claude-plugin/plugin.json": "d61aef996e684e81fa07153260a15aa256ef572f644177836be94b45e85346e4",
+        ".codex-plugin/plugin.json": "3771d7f79e45d9e2d31ce4018947de8ca7cb32c4c83a5de666c0cc9d1cc14013",
         "LICENSE": "3a4a1539d3e265d98a43af998a13e28d4f04fcc35c283bec1e9bf7a86b266ef7",
         "NOTICE": "07dcdd74c2aa76a271725c555e357eb90cf592c9ccda604f2a0fa7cd45826730",
         "hooks/child_preview.py": "68fcec66c5fc3b70655f21edb3ea303d11d0c44e9eaaf7e80c7ca12220774395",
         "hooks/clear_leftovers.py": "20e3b013492f5b3edb80d15319c830baa012ff039acb21aadd5b113e151927e3",
-        "hooks/guard-files.sh": "018e54df96e04b23053838145100037ce835d53d78f8b32532e780902291c425",
-        "hooks/guard_files.py": "f78c2b8dfa30351b47634ab72d525305d5630513cb464dd40b746bc49fda6352",
+        "hooks/guard-files.sh": "623651ee14f5732ae1d51fbd7e4084e22ec5d6f8516e5112be04105806cd8914",
+        "hooks/guard_files.py": "3d40faf7a7fec8ab7046b1ba303a7b3b784d465e6aff6bec010aad9272d00b54",
+        "hooks/guard_powershell.py": "51d48f0640be83cb5163c0d6784535d98dfb0a9644bd8fea16618182ccb08fc6",
         "hooks/home-start.sh": "a07ca230f920af1f82ce549862433012e5a80acf20e76becbfc9e7a912ed7c8e",
         "hooks/home_context.py": "ba37d6417196a4cd1c9b8bf4eb42569cbb1d449342a9b53c1b59809fa4b55347",
         "hooks/home_prompt.py": "8c2972884f508969173d9255ede3cdc4bbda32d78bc80711fc4de18170f78040",
-        "hooks/hooks.json": "0962b7ab34863e0f92f511b09302d7d9d54106a087ecd7d985894e12f1488554",
+        "hooks/hooks.json": "895a5df8d2fc6532f34bc9129d89e3ce6996afff7f78a8642300ccca913f1b78",
         "hooks/session-start.sh": "d3da479bd8a936cbef33f08331541195539872784c2fd0f8530bcd49f97a4b9f",
         "lib/engine/triage-tasks/claim_id.py": "c7fc9ffc753eeaf39f6de3c96b0b37d8ca6c7972cc0f77236183886a2a22a18b",
         "lib/engine/triage-tasks/tasklists.py": "b7b7981baee78fc1c53144bcaf30be4de59ceadf8628c482ff2cbeb6539e85b0",
