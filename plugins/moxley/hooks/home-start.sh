@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Moxley home hooks (Claude Code): SessionStart, UserPromptSubmit with "home_prompt.py", and
 # UserPromptSubmit and Stop with "child_preview.py prompt|stop" (a sub-session's dropped page).
+# guard-files.sh runs it with "guard_files.py" before an edit or a command that names a plugins folder.
 #
 # Finds a Python 3.8 or later and runs the script named in $1 (default home_context.py) beside
 # this file with the event on stdin. home_context.py prints at most one JSON line, whose
@@ -20,6 +21,7 @@ SCRIPT="home_context.py"
 MODE=""
 case "${1:-}" in
   home_prompt.py) SCRIPT="home_prompt.py" ;;
+  guard_files.py) SCRIPT="guard_files.py" ;;
   child_preview.py)
     SCRIPT="child_preview.py"
     case "${2:-}" in stop) MODE="stop" ;; *) MODE="prompt" ;; esac

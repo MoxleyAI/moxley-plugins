@@ -15,7 +15,9 @@ An update replaces the plugin folder and never touches the business folder, so a
 survives. The record of what each copy started from sits in <HQ>/live/state/merlin/forms-record.json.
 Only this script hashes a layout, with one normaliser (normal_text) used everywhere, so a freshly
 copied starter always reads as unchanged. `status` writes forms-pending.txt (one layout name per line)
-for the start-up hook to count, and removes the hook's forms-check-pending flag.
+for the start-up hook to count, and removes the hook's forms-check-pending flag. It also covers the
+dashboard pages that began as Moxley's own (skills/dashboard/dashboard.py keeps their record), as lines
+named dashboard:<project>, so there is one notice for both.
 
 Writes only: the user's copy (copy, take-new), its .before-<version> copy (take-new), and the three
 run-state files above. Never deletes a user file. Python standard library only.
@@ -212,7 +214,21 @@ def one(copies, state, record, name):
     return 'yours', now
 
 
-def status(copies, state):
+DASHBOARD = 'dashboard:'      # a line of forms-pending.txt that is a project's dashboard, not a layout
+
+
+def dashboard_rows(business):
+    """One row for each project dashboard that began as Moxley's own page, from skills/dashboard/dashboard.py.
+    Never in the way of the layouts: with that script missing, or a folder it cannot read, there are none."""
+    try:
+        sys.path.insert(1, os.path.join(ROOT, 'skills', 'dashboard'))
+        import dashboard  # noqa: E402
+        return dashboard.notices(business)
+    except Exception:
+        return []
+
+
+def status(copies, state, business=None):
     record = read_record(state)
     out, pending, changed = [], [], False
     for name in sorted(LAYOUTS):
@@ -225,6 +241,10 @@ def status(copies, state):
         if st in ('newer', 'old-starter'):
             pending.append(name)
         out.append({'name': name, 'state': st, 'copy': target, 'words': LAYOUTS[name]['words']})
+    for row in dashboard_rows(business) if business else ():
+        out.append(row)
+        if row['state'] == 'newer':
+            pending.append(row['name'])
     os.makedirs(state, exist_ok=True)
     if changed:
         save_record(state, record)
@@ -326,14 +346,19 @@ def main(argv=None):
     a = ap.parse_args(argv)
     try:
         if a.command in ('copy', 'diff', 'keep', 'take-new'):
+            if (a.name or '').startswith(DASHBOARD):
+                raise Stop('That is a dashboard, not a layout. Use the dashboard skill: python3 -I -B "%s" %s --project "%s"'
+                           % (os.path.join(ROOT, 'skills', 'dashboard', 'dashboard.py'), 'diff' if a.command == 'copy' else a.command,
+                              a.name[len(DASHBOARD):]))
             if a.name not in LAYOUTS:
                 raise Stop('There is no built-in layout named "%s". These exist: %s.' % (a.name, ', '.join(sorted(LAYOUTS))))
-        copies, state = places(business_folder(a.business))
+        business = business_folder(a.business)
+        copies, state = places(business)
         result = {'command': a.command}
         lines = []
         if a.command in ('list', 'status'):
             if a.command == 'status':
-                rows, pending = status(copies, state)
+                rows, pending = status(copies, state, business)
                 result['pending'] = pending
             else:
                 record = read_record(state)
@@ -343,7 +368,7 @@ def main(argv=None):
             for r in rows:
                 lines.append('%s (%s): %s.' % (r['name'], r['words'], SAY[r['state']]))
             if a.command == 'status':
-                lines.append('%d layout(s) have a newer built-in version.' % len(result['pending']))
+                lines.append('%d layout(s) or dashboard(s) have a newer built-in version.' % len(result['pending']))
         elif a.command == 'copy':
             target, reset = cmd_copy(copies, state, a.name)
             result.update(copy=target, approval_reset=reset)

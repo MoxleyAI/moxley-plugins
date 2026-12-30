@@ -627,7 +627,8 @@ if [ "$SPEAKS" = "yes" ] && [ "$STATE" = "ready" ] && [ -n "$HQ_DIR" ]; then
     [ -n "$COPIES_LINE" ] && COPIES_LINE="Settings copies: in your first reply, tell the user once, in one plain line, that Moxley moved ${COPIES_LINE} out of their business folder, to this computer only (~/.merlin/backups)."
   fi
 fi
-# The layouts line: the user's own copies of built-in layouts (the email look). This hook never
+# The layouts line: the user's own copies of built-in layouts (the email look) and the project
+# dashboards that began as Moxley's own page. This hook never
 # hashes a file. After an update it only leaves a flag in the run-state folder, and while the flag
 # is there it asks the model to run forms.py status, which compares the copies, writes
 # forms-pending.txt (one layout name per line) and removes the flag. While that file has lines,
@@ -644,14 +645,16 @@ if [ "$SPEAKS" = "yes" ] && [ "$STATE" = "ready" ] && [ -n "$HQ_DIR" ]; then
     : > "$FSTATE/forms-check-pending" 2>/dev/null || true
   fi
   if [ -f "$FSTATE/forms-check-pending" ]; then
-    FORMS_LINE="Layouts: Moxley was updated, so check the user's own layout copies once. Run python3 -I \"${ROOT}/skills/setup/scripts/forms.py\" status (py -I on Windows) before other work, and if it says a layout has a newer built-in version, tell the user in one plain line that they can say \"show me what changed\". Change nothing without their yes."
+    FORMS_LINE="Layouts: Moxley was updated, so check the user's own layout and dashboard copies once. Run python3 -I \"${ROOT}/skills/setup/scripts/forms.py\" status (py -I on Windows) before other work, and if it says one has a newer built-in version, tell the user in one plain line that they can say \"show me what changed\". Change nothing without their yes."
   elif [ -f "$FSTATE/forms-pending.txt" ]; then
     FCOUNT=0
+    FWORD="layouts"
     while IFS= read -r fline || [ -n "$fline" ]; do
       [ -n "$fline" ] && FCOUNT=$((FCOUNT + 1))
+      case "$fline" in dashboard:*) FWORD="layouts and dashboards" ;; esac
     done < "$FSTATE/forms-pending.txt"
     if [ "$FCOUNT" -gt 0 ]; then
-      FORMS_LINE="Layouts: ${FCOUNT} of the user's own layouts have a newer built-in version. In your first reply, tell the user once, in one plain line, that they can say \"show me what changed\" to compare them. Change nothing without their yes."
+      FORMS_LINE="Layouts: ${FCOUNT} of the user's own ${FWORD} have a newer built-in version. In your first reply, tell the user once, in one plain line, that they can say \"show me what changed\" to compare them. Change nothing without their yes."
     fi
   fi
 fi

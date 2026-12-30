@@ -544,7 +544,8 @@ built-in version, or the user says "show me what changed in my layouts":
 
 1. Run `python3 -I "<plugin-root>/skills/setup/scripts/forms.py" status` (`py -I` on Windows).
 2. For each layout it says has a newer built-in version, run `forms.py diff <name>` and say in plain
-   words what is different. Never paste the raw diff.
+   words what is different. Never paste the raw diff. A name that starts with `dashboard:` is a
+   project's dashboard: `moxley:dashboard` handles it, under "A newer version".
 3. Ask, one layout at a time: keep your copy, or take the new one? Your old copy is saved beside it.
 4. On their answer, run `forms.py keep <name>` or `forms.py take-new <name>`. Each one ends the notice
    for that layout. Change nothing without their answer.

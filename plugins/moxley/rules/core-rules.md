@@ -36,7 +36,7 @@ Before asking, show exactly what will happen: the recipient and the full text, t
 
 Moxley uses two folders and never mixes them.
 
-- **The plugin folder** holds Moxley's code: skills, scripts, templates and these rules. Claude Code replaces it on every update and deletes it on uninstall. A user file written there would be lost, so Moxley never writes one there.
+- **The plugin folder** holds Moxley's code: skills, scripts, templates and these rules. Claude Code replaces it on every update and deletes it on uninstall. Anything written or changed there would be lost, so Moxley never does it, even when the user says yes. A dashboard the user wants changed becomes the project's own page, through `moxley:dashboard`.
 - **The business folder** is the folder the user chose in `moxley:setup` (or set as the plugin option on a terminal install). It holds only the user's own files. No update and no uninstall touches it. The user should keep it somewhere they back up.
 
 The business folder is recorded in `~/.merlin/instance.json`. `moxley:setup` writes it when the user chooses the folder in chat, after their yes. When the plugin option "Your business folder" is set, the option wins and the start-up hook keeps the file in step with it. Scripts and other tools find the folder there, so the user is never asked twice. No folder chosen yet is not read-only: offer `moxley:setup`.

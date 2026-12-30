@@ -8,6 +8,9 @@
       {"hooks": [{"type": "command", "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/home-start.sh\" home_prompt.py", "timeout": 5}]},
       {"hooks": [{"type": "command", "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/home-start.sh\" child_preview.py prompt", "timeout": 5}]}
     ],
+    "PreToolUse": [
+      {"matcher": "Edit|Write|NotebookEdit|Bash", "hooks": [{"type": "command", "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/guard-files.sh\"", "timeout": 5}]}
+    ],
     "Stop": [
       {"hooks": [{"type": "command", "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/home-start.sh\" child_preview.py stop", "timeout": 5}]}
     ]
