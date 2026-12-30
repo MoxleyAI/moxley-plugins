@@ -18,7 +18,7 @@
       "name": "moxley-connect",
       "source": "./plugins/moxley-connect",
       "description": "Moxley connect: link this computer to your Moxley account and install the add-ons you pay for: Construction, Marketing and Training.",
-      "version": "1.4.2"
+      "version": "1.4.4"
     }
   ]
 }

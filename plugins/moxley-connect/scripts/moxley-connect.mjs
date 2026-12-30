@@ -35,6 +35,14 @@
 //   claude plugin list --json | node moxley-connect.mjs leftovers
 //                                             print the command that takes away each early Moxley copy, one that
 //                                             came from an old list, once the same tool from the new list is here
+//   claude plugin list --json | node moxley-connect.mjs other-cores
+//                                             name every other copy of the core beside the one from moxley-plugins, and
+//                                             print the command that takes away each one that may go (exit 11 when there
+//                                             is another copy, 0 when there is none)
+//   claude plugin list --json | node moxley-connect.mjs other-cores --update
+//                                             for "update Moxley" only: say when the core here comes from another place and
+//                                             no paid tool needs ours, so none is installed beside it (exit 12), or that
+//                                             the update goes on as usual (exit 0)
 //   node moxley-connect.mjs claude-path       say whether the claude command is on the PATH, and the fix (exit 5 or 6)
 //
 // The computer's key lives in ~/.moxley/device.json, readable only by this user (mode 0600).
@@ -89,7 +97,7 @@ const CHECK_LIMIT_MS = 5_000;
 // this file: installSelf() reads this line out of the copy already there and never puts a lower
 // number over a higher one. Keep the line in this exact shape, at the start of a line.
 // This is not the "--rev 2" of `catalog`, which says which instructions are asking.
-export const HELPER_REV = 5;
+export const HELPER_REV = 7;
 
 const say = (line = "") => process.stdout.write(`${line}\n`);
 const fail = (line, code = 1) => {
@@ -887,6 +895,118 @@ async function leftovers() {
   for (const id of ids) say(`Remove it with: claude plugin uninstall ${id} --keep-data`);
 }
 
+// ── other copies of the core ─────────────────────────────────────────────────
+// Someone who took Moxley from the Claude directory has it as moxley@anthropic-plugin-directory. The paid tools
+// need moxley@moxley-plugins, so that one comes beside it, and Claude then uses one of the two without saying which:
+// it may be the older one (measured in Claude Code 2.1.336 and 2.1.358, 2026-12-30). The other copy goes on the
+// person's yes. `claude plugin uninstall` never refuses, so what is checked here is the only guard.
+export const DIRECTORY = "anthropic-plugin-directory";
+const isCore = (p) => !!p && typeof p.id === "string" && p.id.split("@")[0] === NEW_CORE;
+const originOf = (p) => p.id.slice(p.id.indexOf("@") + 1);
+const loadsNow = (p) => p.enabled !== false && !(Array.isArray(p.errors) ? p.errors.length : p.errors);
+
+/** Where a copy came from. `kind` is "account" (it comes with the person's Claude account), "app" (the Claude app or
+ *  the start of Claude put it there), "folder" (a skills folder), "managed" (their organization) or "list". */
+function placeOf(p) {
+  const from = originOf(p);
+  if (from === "synced" || p.scope === "synced") return { kind: "account", words: "the person's Claude account" };
+  if (from === "inline" || from === "builtin" || p.scope === "session") return { kind: "app", words: "the Claude app itself" };
+  if (from === "skills-dir") return { kind: "folder", words: "a skills folder on this computer" };
+  if (p.scope === "managed") return { kind: "managed", words: "the person's organization" };
+  return { kind: "list", words: from === DIRECTORY ? "the Claude directory" : `the plugin list "${from}"` };
+}
+
+/** From `claude plugin list --json`: the copies of the core that are not from moxley-plugins, and which of them may go.
+ *  Pure. An early copy from the old list is not one of them: `leftovers` looks after it.
+ *  `ready` is null when the core from moxley-plugins is installed for the whole user, turned on and loading, and else
+ *  the reason it does not count, with the command that puts it right in `fix` when there is one. Nothing gets a
+ *  removal command unless it is ready.
+ *  Each copy: { id, version, kind, words, off, project, projectGone, shared, command }. */
+export function otherCores(list, folderThere = existsSync) {
+  if (!Array.isArray(list)) throw new Error("expected the JSON list from claude plugin list --json");
+  const cores = list.filter(isCore);
+  const own = cores.filter((p) => originOf(p) === CORE_SOURCE);
+  const ownUser = own.filter((p) => p.scope === "user");
+  const ready = ownUser.some(loadsNow) ? null
+    : !own.length ? "is not installed"
+    : !ownUser.length ? "is not installed for the whole computer, only for one project"
+    : ownUser.every((p) => p.enabled === false) ? "is turned off"
+    : "is installed and Claude could not load it";
+  // "Not installed" has no fix here: `merlins` prints that install, and says why.
+  const fix = !ready || !own.length ? null
+    : !ownUser.length ? `claude plugin install ${NEW_CORE}@${CORE_SOURCE}`
+    : ownUser.every((p) => p.enabled === false) ? `claude plugin enable ${NEW_CORE}@${CORE_SOURCE}` : null;
+  const copies = cores.filter((p) => ![CORE_SOURCE, OLD_SOURCE].includes(originOf(p))).map((p) => {
+    const { kind, words } = placeOf(p);
+    const project = p.scope === "project" || p.scope === "local" ? String(p.projectPath || "") : null;
+    const projectGone = project !== null && !(project && folderThere(project));
+    const known = p.scope === "user" || project !== null;
+    // The id goes into a command, so only the plain shape Claude itself gives a list's name.
+    const may = !ready && kind === "list" && known && !projectGone && /^[a-z]+@[A-Za-z0-9][A-Za-z0-9._-]*$/.test(p.id);
+    return {
+      id: p.id, version: /^\d+(\.\d+)*/.exec(p.version || "")?.[0] || "(no version)", kind, words,
+      off: p.scope === "user" && p.enabled === false, project, projectGone, shared: p.scope === "project",
+      command: may ? `claude plugin uninstall ${p.id}${project === null ? "" : ` --scope ${p.scope}`} --keep-data` : null,
+    };
+  });
+  return { ready, fix, copies };
+}
+
+/** For "update Moxley" on a computer with no paid tool: the cores from another place that work here, or none when the
+ *  update goes on as usual. Installing ours beside one would make the second copy. Claude lists a copy installed for
+ *  another project, or for a folder that is gone, as not enabled: in this folder it is no core at all. */
+export function coresFromElsewhere(list, state = namesState(list)) {
+  const { copies } = otherCores(list);
+  const ids = installedIds(list).map(([id]) => id);
+  const paid = ids.some((id) => id.endsWith(`@${CATALOG}`) || id.endsWith(`@${OLD_CATALOG}`));
+  if (paid || state === "old" || ids.includes(`${NEW_CORE}@${CORE_SOURCE}`) || ids.includes(`${NEW_CORE}@${OLD_SOURCE}`)) return [];
+  const works = new Set(list.filter((p) => isCore(p) && loadsNow(p)).map((p) => p.id));
+  return copies.filter((c) => works.has(c.id) && !c.projectGone);
+}
+
+const STAYS = {
+  account: "It comes with the person's Claude account, so it cannot be removed here.",
+  app: "It is never removed here.",
+  folder: "It is never removed here.",
+  managed: "Their organization put it there, so it cannot be removed here.",
+};
+const UPDATES = {
+  account: "It gets its new versions through the person's Claude account.",
+  app: "It gets its new versions with the Claude app.",
+  folder: "It gets new versions from whoever put it in that folder.",
+  managed: "It gets its new versions from their organization.",
+};
+
+/** Prints only. The skill asks the person, and runs the commands on their yes. */
+async function otherCoresCommand(forUpdate) {
+  const list = await readStdinJson();
+  if (forUpdate) {
+    const here = coresFromElsewhere(list);
+    if (!here.length) return say("Go on with the update.");
+    say("Install nothing: Moxley on this computer comes from another place, and no paid tool here needs a copy of our own.");
+    for (const c of here) say(`It comes from ${c.words}: ${c.id} ${c.version}. ${UPDATES[c.kind] || `It gets its new versions from ${c.words}.`}`);
+    if (here.length > 1) say(`There are ${here.length} copies here, and Claude uses only one of them.`);
+    if (list.some((p) => p?.id === `moxley-connect@${CORE_SOURCE}`)) say(`Update it with: claude plugin update moxley-connect@${CORE_SOURCE}`);
+    return void (process.exitCode = 12);
+  }
+  const { ready, fix, copies } = otherCores(list);
+  if (!copies.length) return say("Nothing to remove: there is no other copy of Moxley here.");
+  process.exitCode = 11;
+  if (ready) {
+    say(`Nothing may be removed: Moxley from ${CORE_SOURCE} ${ready}, and the other copy here is the one from ${copies.map((c) => `${c.words} (${c.id})`).join(", and from ")}.`);
+    if (fix) say(`Put it right with: ${fix}`);
+    return;
+  }
+  for (const c of copies) {
+    say(`Another copy of Moxley is here, from ${c.words}: ${c.id} ${c.version}${c.off ? " (turned off)" : ""}.`);
+    if (c.project !== null) say(c.projectGone ? `It is installed for one project whose folder is not there${c.project ? `: "${c.project}"` : ""}. It loads nowhere. Leave it.` : `It is installed for one project only. Run its command in this folder: "${c.project}"`);
+    if (c.command && c.shared) say("Removing it changes that project's settings file, .claude/settings.json, which everyone who shares the project gets.");
+    if (c.command) say(`Remove it with: ${c.command}`);
+    else if (!c.projectGone) say(STAYS[c.kind] || "It is not one this script knows how to remove. Leave it.");
+  }
+  if (!copies.some((c) => c.command)) say("Nothing to remove here.");
+}
+
 // ── claude-path ──────────────────────────────────────────────────────────────
 // On a Windows PC the claude command was not on the PATH, so every `claude plugin ...` step
 // failed. Find the command before the install steps run, and say how to fix the PATH. The skill
@@ -976,11 +1096,12 @@ if (isMain) {
     else if (cmd === "core-source") await coreSource();
     else if (cmd === "merlins") await merlins();
     else if (cmd === "leftovers") await leftovers();
+    else if (cmd === "other-cores") await otherCoresCommand(flag("--update"));
     else if (cmd === "claude-path") claudePath();
     else if (cmd === "begin") {
       if (rest[rest.indexOf("--installed") + 1] === undefined) fail("--installed needs a value.", 2);
       await begin(flag("--installed") ? rest[rest.indexOf("--installed") + 1] : undefined);
-    } else fail("Use one of: link, link --wait, settings, settings --write, headers, status, catalog --rev 2 [--installed <file>|-], begin [--installed <file>|-], helper, helper --check [<script>], core-source, merlins, leftovers, claude-path, unlink [--settings]", 2);
+    } else fail("Use one of: link, link --wait, settings, settings --write, headers, status, catalog --rev 2 [--installed <file>|-], begin [--installed <file>|-], helper, helper --check [<script>], core-source, merlins, leftovers, other-cores [--update], claude-path, unlink [--settings]", 2);
   } catch (e) {
     fail(`Something went wrong: ${e.message}`);
   }

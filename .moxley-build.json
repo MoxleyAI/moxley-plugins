@@ -144,18 +144,18 @@
       }
     },
     "moxley-connect": {
-      "version": "1.4.2",
-      "hash": "5c763816206bdc407b9aea3db105e8f2a0743f6fd3e8170fffed070be8841d3a",
+      "version": "1.4.4",
+      "hash": "6f0905897d0400b0a1b191e7e93aadf726f8ae01993016916e71c1b75374cffd",
       "skills": [
         "connect"
       ],
       "files": {
-        ".claude-plugin/plugin.json": "4270677e9050544ad5d9ee1a170dd8c6e2cfc89232509cbc254c3a48b6b3bdd8",
-        ".codex-plugin/plugin.json": "ed976b7bcaf559234fbaf0f07d9704575aadfcc3e35d8729ce51a2ed3d65c892",
+        ".claude-plugin/plugin.json": "6f5f9d49d4182377fcf67d47d7b157c8fa40cbc2a4508e091d105611023ce1a7",
+        ".codex-plugin/plugin.json": "fb83e289afc823da371c7819beeef329d36de71217dd675960ee1f1ad5b55b0d",
         "scripts/move.mjs": "4e06bb9f48467638310daf4cef059cf4f834d6f1062cf930cde06721be4713e8",
-        "scripts/moxley-connect.mjs": "81481004406ff66d65957abaa8d7fc24c5251a2bada24b9d6f2db5c919bd12bf",
+        "scripts/moxley-connect.mjs": "4f1db55381b3646fa4965a2d3f2151c27451f1802ff7e2f3766152e79e908854",
         "scripts/node_pkg.sh": "29475f619b155aab8640abab2d4daa646a8ddd77c37194c8db51e63a41e05063",
-        "skills/connect/SKILL.md": "a92b6017fec28dfc3e0c13031f486629035a958d4f3e42551a3d8c4d735f902d"
+        "skills/connect/SKILL.md": "1ad2aeca3ec449a7c1b95e0fc1a01870c9ceed3c8bad8dc712879e616485f346"
       }
     }
   }

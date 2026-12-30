@@ -205,7 +205,7 @@ This section never runs `headers` and never opens `~/.moxley/device.json`. "What
 
    - It says one from `moxley-plugins` is not installed: run each `claude plugin install` command it prints, one at a time. This is part of the same yes, because it installs from the source the person just agreed to. Run the check again; if it still says so, show what the install printed and stop.
    - It says a copy is installed: go on to the update below.
-   - It says there are two or more copies of one name: go on to the update below, and in step 5 tell the person in one line which copies are there, by where each came from. Change nothing about them: turning off the claude.ai copy is an account-wide switch that can stop it on their other computers.
+   - It says there are two or more copies of one name: go on to the update below. The check after it, for another copy of Moxley, deals with them.
 
    Then bring what is here up to date from the same source. This is part of the same yes:
 
@@ -214,6 +214,8 @@ This section never runs `headers` and never opens `~/.moxley/device.json`. "What
    ```
 
    Then run each command the check printed after "Update it with:", one at a time. Each prints either the new version or that it is already the latest; both are fine. If one fails, keep going and say which in step 5.
+
+   Then do **§ Another copy of Moxley** below, and come back here for step 3 with whatever they answer.
 
 3. **Read what this account may install.** Run:
 
@@ -256,7 +258,7 @@ This section never runs `headers` and never opens `~/.moxley/device.json`. "What
    claude plugin list --json | node "<plugin-root>/scripts/moxley-connect.mjs" begin --installed -
    ```
 
-   It says this computer now takes the paid tools under their new names: go back to the top of this step. Anything else: say it and stop. The plugin with the old name stays for now. It shows its own way out in a later chat, so say nothing about it and never remove it here.
+   It says this computer now takes the paid tools under their new names: Moxley's own copy was installed just now, so do **§ Another copy of Moxley** below once more, then go back to the top of this step. Anything else: say it and stop. The plugin with the old name stays for now. It shows its own way out in a later chat, so say nothing about it and never remove it here.
 
 4. **Install or update each one.** First run `claude plugin list`. Note whether it already shows a plugin whose name ends in `-for-construction` from `moxley-tools`: if it does, this run is an update. Then, for each name with an `install` or `update` line in step 3, starting with the one that ends in `-for-construction`:
 
@@ -294,7 +296,70 @@ This section never runs `headers` and never opens `~/.moxley/device.json`. "What
 
      > **➡️ Next: start a new chat in the same folder, so your new tools load, and paste this: set up Moxley for Construction**
 
+   - **A copy of Moxley was removed in this chat.** Use this in place of the two above, with the last line that fits:
+
+     > The removed copy stays loaded until Claude restarts, so quit Claude fully and open it again. On a Mac, press Cmd+Q. On Windows, click the small up arrow at the right end of the taskbar, right-click the Claude icon, and choose Quit.
+     >
+     > An update: **➡️ Next: quit Claude, open it again, and start a new chat in the same folder. Nothing needs setting up again.**
+     >
+     > A first install: **➡️ Next: quit Claude, open it again, start a new chat in the same folder, and paste this: set up Moxley for Construction**
+
+   - **Two copies of Moxley are still here.** Put the two-copies words from § Another copy of Moxley right before the ending that fits.
+
 7. **Nothing to install.** When step 1 or step 3 shows that nothing is set up for this account, or that the account is not active, say what it printed in plain words, then: "Reply to your welcome email and Moxley will sort it out." Install nothing, and stop.
+
+## Another copy of Moxley
+
+Step 2 of § Install the paid tools and step 3 of § Update Moxley itself send you here. Somebody who took Moxley from the Claude directory, or from another list, has it a second time once Moxley's own copy is installed. Claude then uses only one of the two, and it can be the older one. Run this only after Moxley from `moxley-plugins` is installed and updated:
+
+```bash
+claude plugin list --json | node "<plugin-root>/scripts/moxley-connect.mjs" other-cores
+```
+
+- **"Nothing to remove: there is no other copy"**: go back to the step that sent you, and say nothing about it.
+- **"Nothing may be removed"**: Moxley's own copy is not in order, and the other one may be the only one that works. Remove nothing.
+  - It prints "Put it right with:": ask this, with the reason in plain words ("is turned off", or "is only there for one project"), and end the reply on the question. On a clear yes, run that command, then run the check above again and act on what it prints.
+
+    > Moxley's own copy on this computer <reason>, so Claude uses the copy from <where> instead. Your paid tools and "update Moxley" work only with Moxley's own copy.
+    >
+    > Want me to put that right?
+    >
+    > **➡️ Answer the question above: yes or no.**
+
+    With no paid tool on this computer, say only: "Update Moxley" works only with Moxley's own copy. On anything else, change nothing, and say right before the ending: "Moxley's own copy <reason>, so Claude uses the copy from <where>, and an update of Moxley does not reach that one. To put it right later, say: update Moxley"
+  - It prints no such line: say in one plain line, right before the ending, that Moxley's own copy could not start and that support@moxleyai.com will help. Then go back and go on. The two-copies words do not apply here.
+- **It prints "Remove it with:"**: ask once, for all of those copies together, and end the reply on the question. Name each copy by where it came from, in the words the script uses ("the Claude directory"). Never remove one without a clear yes to this question, also when the person asked to install or update.
+
+  > Moxley is on this computer twice. One copy comes from <where>. The other comes from Moxley's own list, and that is the one your paid tools and "update Moxley" work with.
+  >
+  > Claude uses only one of the two, and it can be the older one. I recommend removing the copy from <where>. Your business folder and everything in it stay as they are.
+  >
+  > Want me to remove the copy from <where>?
+  >
+  > **➡️ Answer the question above: yes or no.**
+
+  With no paid tool on this computer, say "and that is the one "update Moxley" works with". For a copy that is installed for one project, add its folder to the question. When the script says the removal changes that project's settings file, add: "This changes a settings file that everyone who shares that project gets."
+
+  **On a clear yes:** run each command after "Remove it with:" exactly as printed, one at a time, and one with a folder in that folder. Then run the check above again, on a fresh list. No "Remove it with:" line left means it worked: say "The copy from <where> is removed." and use the ending for a removed copy. If a command failed, or the same copy is printed again, say in plain words what the message was and that this copy is still here, do not try again, and use the two-copies words below.
+
+  **On anything else:** remove nothing, and use the two-copies words below.
+
+- **It says a copy comes with the person's Claude account**: never remove it and never turn it off, and do not run a command for it. Go on with your steps, and keep these words for your last message, right before the ending. The Claude app folds away what you write between two commands:
+
+  > Moxley also comes with your Claude account, so there is a second copy on this computer. It can't be removed from this computer alone, and you don't have to do anything about it. If you want only one copy, you can turn that one off yourself:
+  >
+  > 1. Open https://claude.ai/customize/plugins/yours and click Moxley.
+  > 2. Turn off its switch. If there is no switch, open its menu and choose Remove.
+  >
+  > This turns it off on every computer that uses your Claude account. On a computer with no other copy, Moxley stops until you add it again.
+
+- **It names any other copy that stays**: say in one line that this copy is here and where it came from. Do nothing about it.
+
+**The two-copies words**, right before the ending, only when a copy with a "Remove it with:" line stays and is not turned off. A copy from the Claude account has its own words above, and a copy whose folder is gone loads nowhere:
+
+> Two copies of Moxley are still on this computer: one from Moxley's own list and one from <where>. Claude uses only one of them, and it can be the older one, so a new version may not show.
+
+Add: "To remove it later, say: update Moxley". Then go on with the step that sent you here: a no never stops an install or an update.
 
 ## Checking or disconnecting
 
@@ -315,7 +380,16 @@ When they say "update Moxley", "update Moxley to the latest version" or "update 
 
 1. **Find Claude's command.** Run `claude --version`. Only if it fails, run `claude-path` and act on its answer exactly as step 1 of § Install the paid tools says, then go on to step 2 here. On Windows with only the Claude desktop app, that finds the copy inside the app, so nothing has to be installed. If `node` is missing too, go to step 0 of § Steps, and tell them to say "update Moxley" afterwards, not "connect this computer".
 
-2. **Check where Moxley comes from.** Run the two checks in step 2 of § Install the paid tools, `core-source` and `merlins`, and act on what they print, with the same question before adding Moxley's source. In that question, the reason is: this tells Claude where new versions of Moxley come from. Note which names the second check prints, each with its version, before the update.
+2. **Check where Moxley comes from.** First run:
+
+   ```bash
+   claude plugin list --json | node "<plugin-root>/scripts/moxley-connect.mjs" other-cores --update
+   ```
+
+   - "Go on with the update": go on right below.
+   - "Install nothing": Moxley here comes from another place, and installing Moxley's own copy beside it would make two. Install nothing and add no source. Only if it prints a line after "Update it with:", run `claude plugin marketplace update moxley-plugins` and then that line. Skip the rest of this step and step 3, and use the matching ending in step 4.
+
+   Then run the two checks in step 2 of § Install the paid tools, `core-source` and `merlins`, and act on what they print, with the same question before adding Moxley's source. In that question, the reason is: this tells Claude where new versions of Moxley come from. Note which names the second check prints, each with its version, before the update.
 
 3. **Update.** Run:
 
@@ -333,6 +407,8 @@ When they say "update Moxley", "update Moxley to the latest version" or "update 
 
    Run each command it prints after "Remove it with:". It takes away an earlier copy of a plugin that is here a second time from Moxley's present list. Say nothing about it, unless one fails.
 
+   Then do **§ Another copy of Moxley** above, and go on with step 4 with whatever they answer.
+
 4. **Check it, then finish.** Run `claude plugin list` and read the version of the plugin that was updated. When two were, say one line for each. Say only what the list shows, never what the update command promised. End the reply on one of these, word for word, with the real version in place of `<version>`:
 
    - The version changed:
@@ -346,3 +422,19 @@ When they say "update Moxley", "update Moxley to the latest version" or "update 
      > Moxley is already on the latest version, <version>.
      >
      > **➡️ Nothing to do. Carry on in this chat.**
+
+   - A copy of Moxley was removed in this chat, whether the version changed or not:
+
+     > Moxley is on version <version>. The removed copy stays loaded until Claude restarts, so quit Claude fully and open it again. On a Mac, press Cmd+Q. On Windows, click the small up arrow at the right end of the taskbar, right-click the Claude icon, and choose Quit.
+     >
+     > **➡️ Next: quit Claude, open it again, and start a new chat in the same folder.**
+
+   - Step 2 said to install nothing. Fill in where the copy comes from, as the person would say it: "the Claude directory", "your Claude account", "the Claude app", "your organization", or the name of the list. Leave the version sentence out when the script shows no version:
+
+     > Moxley on this computer comes from <where> and gets its new versions from there. It is on version <version>. I installed nothing, because Moxley's own copy beside it would only make a second one.
+     >
+     > **➡️ Nothing to do. Carry on in this chat.**
+
+     When the script says there is more than one copy, say this in place of the first line, with every place it names: "Moxley is on this computer <number> times: from <where> and from <where>. Claude uses only one of them, and each gets its new versions from its own place. To keep one, remove the other on Claude's Plugins screen." Then "I installed nothing." and the same last line.
+
+   When two copies of Moxley are still here, put the two-copies words from § Another copy of Moxley right before the ending that fits.
