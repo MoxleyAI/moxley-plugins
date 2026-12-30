@@ -86,9 +86,10 @@ add or change the line only when the person asks, after showing them the exact l
 
 ## Every project's dashboard
 
-Every project card has one sentence about the project and a row of four buttons: Dashboard, Claude,
-Folder and Tasks. Tasks shows the project's open tasks in a small window, priority 1 first. Dashboard
-opens the first of these the project has:
+Every project card has one sentence about the project and a row of buttons: one main button, Open
+dashboard, then three small picture buttons for Claude, Folder and Tasks. Each small button shows
+its word on hover. Tasks shows the project's open tasks in a small window, priority 1 first. Open
+dashboard opens the first of these the project has:
 
 1. **Its own page.** The project's entry in the settings file may hold one line
    `dashboard: <path of one .html file, relative to that project's folder>`, for example

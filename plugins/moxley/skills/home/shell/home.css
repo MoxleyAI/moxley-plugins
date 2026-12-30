@@ -189,13 +189,23 @@ a.card:hover,.card.click:hover{border-color:var(--pill-info-border);transform:tr
 .pc .st .day{color:var(--app-faint)}
 .pc .meta{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;margin-top:auto;color:var(--app-faint);font-size:12px}
 .pc .meta b{color:var(--app-ink);font-weight:600}
-.pc .menu{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);border:1px solid var(--app-rule);border-radius:10px;overflow:hidden;background:var(--app-panel)}
-.pc .menu>*{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0;margin:0;padding:8px 2px 7px;border:0;border-left:1px solid var(--app-rule-soft);
-  border-radius:0;background:transparent;color:var(--app-muted);font:500 10.5px/1.2 var(--ui);text-align:center;cursor:pointer}
-.pc .menu>:first-child{border-left:0;color:var(--app-ink);background:var(--app-where-wash)}
-.pc .menu>*:hover{color:var(--app-ink);background:var(--app-where-wash)}
-.pc .menu>*:focus-visible{outline-offset:-2px}
-.pc .menu svg.i{width:14px;height:14px;color:var(--app-where)}
+/* The card's buttons: one main button that opens the dashboard, then small picture buttons. A small
+   button keeps its word for a screen reader and shows it on hover. On a narrow card the main
+   button says its short word. */
+.pc{container-type:inline-size}
+.pc .menu{display:flex;align-items:center;gap:6px}
+.pc .menu>*{position:relative;display:inline-flex;align-items:center;justify-content:center;flex:none;width:30px;height:30px;margin:0;padding:0;
+  border:1px solid var(--app-rule);border-radius:8px;background:transparent;color:var(--app-muted);font:500 12.5px/1 var(--ui);white-space:nowrap;cursor:pointer}
+.pc .menu>*>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.pc .menu>:first-child{width:auto;gap:7px;padding:0 12px;margin-right:auto;color:var(--app-ink);background:var(--app-where-wash);
+  border-color:color-mix(in srgb,var(--app-where) 34%,transparent)}
+.pc .menu>:first-child>span{position:static;width:auto;height:auto;overflow:visible;clip-path:none}
+.pc .menu>*:hover{color:var(--app-ink);background:var(--app-where-wash);border-color:color-mix(in srgb,var(--app-where) 34%,transparent)}
+.pc .menu>:first-child:hover{background:color-mix(in srgb,var(--app-where) 20%,transparent)}
+.pc .menu svg.i{width:15px;height:15px}
+.pc .menu>:first-child svg.i{width:14px;height:14px;color:var(--app-where)}
+@container (max-width:250px){.pc .menu>:first-child>span{font-size:0}.pc .menu>:first-child>span::after{content:attr(data-short);font-size:12.5px}}
+@media (pointer:coarse){.pc .menu>*{width:36px;height:36px}.pc .menu>:first-child{width:auto}}
 .stale{color:var(--warn)}
 .empty{margin-top:16px;padding:22px;border:1px dashed var(--app-rule);border-radius:14px;color:var(--app-muted)}
 .empty b{color:var(--app-ink)}

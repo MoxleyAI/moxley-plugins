@@ -256,7 +256,8 @@
       small facts, then one status line. Every page of the home's own ends with the kit's footer
       bar. A project card shows the one sentence "line" carries. With from "page" and a date before
       today, the day stands in front of it, because that sentence was written when the page was.
-      The card's buttons: Dashboard, Claude, Folder (the open_folder action) and Tasks, which opens
+      The card's buttons: Open dashboard, the one main button, then three small picture buttons:
+      Claude, Folder (the open_folder action) and Tasks, which opens
       a window with that project's open tasks, priority 1 first, from the data already read.
       A project's own page (key project|<project id>) may show three buttons of its own. It shows
       them only once the home has said which it takes: the look message carries "buttons", the
@@ -843,7 +844,8 @@
     if (days != null) add(meta, el('span', days >= STALE_DAYS ? 'stale' : '', ago(days)));
     add(c, meta);
     var menu = el('div', 'menu');
-    var d = menuItem('a', 'dash', 'Dashboard', 'Open the dashboard');
+    var d = menuItem('a', 'dash', 'Open dashboard', 'Open the dashboard');
+    d.lastChild.dataset.short = 'Dashboard';   /* the word a narrow card shows */
     d.href = dashboardOf(p).hash;
     add(menu, d);
     if (p.path && p.id) {
@@ -885,7 +887,8 @@
     if (n != null) add.apply(null, [add(meta, el('span')).lastChild].concat(needsWords(n)));
     add(c, meta);
     var menu = el('div', 'menu');
-    var open = menuItem('a', 'dash', 'Dashboard', 'Open the dashboard');
+    var open = menuItem('a', 'dash', 'Open dashboard', 'Open the dashboard');
+    open.lastChild.dataset.short = 'Dashboard';
     open.href = go;
     add(menu, open);
     if (j.path && j.id) {
