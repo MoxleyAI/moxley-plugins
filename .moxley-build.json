@@ -13,8 +13,8 @@
   ],
   "plugins": {
     "moxley": {
-      "version": "1.8.8",
-      "hash": "6d8b51209a4e4d62f7b919085bd8f800e957cd5ad18aa1949ba7888995fc9210",
+      "version": "1.8.9",
+      "hash": "abd0b40a4b8dc52246eb737de743623faaf8034767eea7db5652de678d996498",
       "skills": [
         "about-me-setup",
         "anti-slop",
@@ -30,8 +30,8 @@
         "task-management"
       ],
       "files": {
-        ".claude-plugin/plugin.json": "4ec092d4f9aa6028254bde9453403a4384f24db157479e4211232ae8687fec16",
-        ".codex-plugin/plugin.json": "2cf12d3fecd3b7a7e76564ab22dcd5a2c761302e7f4dbf2548f7071d8a639a92",
+        ".claude-plugin/plugin.json": "6d6505ebeebbb36aae9aa43816986b0c7872ee9a8d8f1ee923c6be75c87ec624",
+        ".codex-plugin/plugin.json": "e16ef1939a5f41887a126f05fe7a0bc4b87b1684c98f98e4ab7959795c1fe827",
         "LICENSE": "3a4a1539d3e265d98a43af998a13e28d4f04fcc35c283bec1e9bf7a86b266ef7",
         "NOTICE": "07dcdd74c2aa76a271725c555e357eb90cf592c9ccda604f2a0fa7cd45826730",
         "hooks/child_preview.py": "68fcec66c5fc3b70655f21edb3ea303d11d0c44e9eaaf7e80c7ca12220774395",
@@ -65,7 +65,7 @@
         "skills/draft-email/SKILL.md": "6cc2a2000b4a7e0a3346827b7a8a32f729a4d0c77e2aa9f263190c15126c3a01",
         "skills/draft-email/scripts/build_review.py": "c6a5195f1a8dcb726257672b5ed5e8eb9bf65bae2c9bd6908706b7a9ae634c6b",
         "skills/draft-email/scripts/render_email.py": "10914063e13121b0497db2c17f68f8462b532e2b0d3ed9412bd8f2ea6ccf7c20",
-        "skills/home/SKILL.md": "0c03485acde68180b6b00d57efc979d5778505021ba91fa5dad064a83af1975d",
+        "skills/home/SKILL.md": "0456f8703cf5ed85d9e2820bd7667f93b7d475b9e647e5638609e01bae29e603",
         "skills/home/addons/addons.json": "2add53dd851873fe87c704d23ee0551917f55c586ba7dd133470af2cdc08b1f4",
         "skills/home/addons/samples/construction/index.html": "ba1260383164390fe424a29c9a90718efc9a47ad938a37ccefefb257ca2d20c8",
         "skills/home/addons/samples/marketing/builder.html": "a565122b7d3e6c10dccdc44b45eb7d138894023667d315389b939957ba9c3b51",
@@ -97,7 +97,7 @@
         "skills/home/shell/framed.js": "7f3fa53ccd3d268b1e46460ae939f5adb373ace2688bd72ae48e67e4af69095e",
         "skills/home/shell/home.css": "afd7fc1276f759a76f5892fc9b83be6fc8b875c85a72f12c9f09832b4986ca21",
         "skills/home/shell/home.html": "b3e3f88264b4388b16612d37066d543c08e7bf5c795ffc58dbf2f357fd938ee5",
-        "skills/home/shell/home.js": "e933583335a10f3aec523f4a5408f87fed9c533d97c9bb202fa0a53850b09150",
+        "skills/home/shell/home.js": "4168fe49f04c7bfb17f31f693a286178a2023281360126cc4036775b006e9097",
         "skills/home/shell/moxley-logo-icon.svg": "3b99ea0479b3397d9d78707db6fb6859dde6ec4efff1bd726ba28999e7f7415d",
         "skills/home/shell/moxley-logo-small-dark.svg": "a0aa3d7085a71dfb2bcbaea3bff0703564cbf2f37295c59952be5f064ab47862",
         "skills/home/shell/moxley-logo-small-light.svg": "b2357eae7627dc927633f09b0ec7fb70e8b36d6a5ba01fafe7d693f1a647d174",

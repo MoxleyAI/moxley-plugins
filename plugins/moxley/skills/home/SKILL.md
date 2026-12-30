@@ -119,7 +119,12 @@ look this way:
   its open tasks.
 - The page's own Open in Claude, Folder and Tasks buttons stay hidden until the home's look message
   holds `buttons`. A click posts `{type:"moxley-page", v:1, act:"open_claude"}`, or `"open_folder"` or
-  `"tasks"`, to the home. The home acts only right after the person's own click.
+  `"tasks"`, to the home, and it must post it with the browser's word on the click:
+  `window.parent.postMessage(message, {targetOrigin: home, includeUserActivation: true})`. The home acts
+  only when the browser says the click was inside the page. A click somewhere in the home does not
+  count, and a message sent without that word does nothing. One click is good for one action a
+  second. This works in the Claude browser pane and in Chrome; in a browser that does not carry the
+  word, the buttons do nothing.
 
 A page with none of this still opens and reads as before.
 

@@ -263,8 +263,13 @@
       words it takes, and is sent again when that frame has loaded. A button there posts
       {type:"moxley-page", v:1, act:"open_claude"|"open_folder"|"tasks"}. The home acts only when
       the message comes from the open frame's window, from a page with no origin of its own, the
-      frame key is project|<project id>, the word is one of the three, and the person has just
-      clicked. So a page can never open Claude or a folder without a click.
+      frame key is project|<project id>, the word is one of the three, and the click was inside
+      that page. The browser is the witness for the click: the page sends its message with
+      includeUserActivation, and the browser, not the page, writes on it whether the page itself
+      was just clicked. The home's own flag is no proof, because any click in the home sets it,
+      the click that opened the page too. One click is good for one action a second, and for
+      Open in Claude and Folder once each. Where a browser does not carry that word, the
+      buttons do nothing.
 */
 (function () {
   'use strict';
@@ -282,6 +287,11 @@
   var REPORT = SITE + 'contact?ask=support';
   /* The words a project's own page may send (section 15). */
   var PAGE_ACTS = ['open_claude', 'open_folder', 'tasks'];
+  /* How often the home acts for a page. A click counts for about five seconds in a browser, so
+     within that time the home takes one action a second and does not repeat Open in Claude or
+     Folder. Tasks only shows the home's own window, so it may repeat. */
+  var PAGE_ACT_GAP = 1000, PAGE_ACT_AGAIN = 5000;
+  var pageActed = { at: 0, word: {} };
   /* No update for this many days: the card says so in the warning colour, and the filter finds it. */
   var STALE_DAYS = 14;
   var NO_TASKS = 'No open tasks. To add one, tell Claude: "add a task".';
@@ -1201,10 +1211,17 @@
   /* A button on a project's own page (section 15). onFrameMessage has checked where the message
      came from; this checks its shape, that the word is one of the three, and that the person has
      just clicked. */
-  function pageAct(id, d) {
+  function pageAct(id, d, clicked) {
     if (!d || typeof d !== 'object' || d.type !== 'moxley-page' || d.v !== 1) return;
     if (typeof d.act !== 'string' || PAGE_ACTS.indexOf(d.act) < 0 || !/^[0-9a-f]{12}$/.test(id)) return;
-    if (!personActed()) return;
+    /* CLICKED is what the browser wrote on the message about the page itself. Without it, or with
+       "not clicked", nothing happens, whatever the home's own flag says. */
+    if (!clicked || clicked.isActive !== true || !personActed()) return;
+    var now = Date.now(), again = id + '|' + d.act;
+    if (now - pageActed.at < PAGE_ACT_GAP) return;
+    if (d.act !== 'tasks' && now - (pageActed.word[again] || 0) < PAGE_ACT_AGAIN) return;
+    pageActed.at = now;
+    pageActed.word[again] = now;
     if (d.act === 'tasks') {
       var p = projectById(id);
       if (p) twOpen(p);
@@ -1857,7 +1874,7 @@
     if (!state.framePage || typeof state.frameKey !== 'string') return;
     var key = state.frameKey.split('|');
     /* project|<project id>: a project's own page and its three buttons (section 15) */
-    if (key.length === 2 && key[0] === 'project') return pageAct(key[1], e.data);
+    if (key.length === 2 && key[0] === 'project') return pageAct(key[1], e.data, e.userActivation);
     /* shared|<entry>|<module> (section 7) or own|<entry>|<add-on> (a `show: own` entry's page) */
     if (key.length !== 3 || (key[0] !== 'shared' && key[0] !== 'own') || !/^[0-9a-f]{12}$/.test(key[1])) return;
     var d = e.data;
