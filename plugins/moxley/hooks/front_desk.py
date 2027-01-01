@@ -139,10 +139,7 @@ def run(event):
         return None
     wk = load_working()
     hc = wk.home_context()
-    cwd = event.get("cwd")
-    if not (isinstance(cwd, str) and os.path.isdir(cwd)):
-        cwd = os.getcwd()
-    found = hc.Budget(BUDGET, START).call(look, wk, hc, cwd)
+    found = hc.Budget(BUDGET, START).call(look, wk, hc, hc.opened_on(event))
     if not found:
         return None
     parts = [steps_text(found["where"], found["project"])]

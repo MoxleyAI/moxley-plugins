@@ -97,6 +97,9 @@ stand_in() { # $1: a program name. True when the name leads only to Apple's stan
   return 0
 }
 
+# One start of Python per script: run.py looks at its own version and runs the script in the same go. Asking
+# for the version first was a second start, and on a small Windows computer each one takes about a second. A
+# Python that is too old, or a name that leads to no Python, ends with an error, and the next name is tried.
 PY=""
 PYARG=""
 for c in $CANDIDATES; do
@@ -104,30 +107,18 @@ for c in $CANDIDATES; do
   arg="${c#*:}"
   command -v "$exe" >/dev/null 2>&1 || continue
   stand_in "$exe" && continue
-  if [ -n "$arg" ]; then
-    "$exe" "$arg" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 8) else 1)' >/dev/null 2>&1 || continue
-  else
-    "$exe" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 8) else 1)' >/dev/null 2>&1 || continue
+  if OUT=$(printf '%s' "$INPUT" | "$exe" ${arg:+"$arg"} -I -B "$HERE/run.py" "$SCRIPT" ${MODE:+"$MODE"} 2>/dev/null); then
+    PY="$exe"
+    PYARG="$arg"
+    break
   fi
-  PY="$exe"
-  PYARG="$arg"
-  break
 done
 [ -n "$PY" ] || exit 0
-
-if [ -n "$PYARG" ]; then
-  printf '%s' "$INPUT" | "$PY" "$PYARG" -I -B "$HERE/$SCRIPT" $MODE 2>/dev/null
-else
-  printf '%s' "$INPUT" | "$PY" -I -B "$HERE/$SCRIPT" $MODE 2>/dev/null
-fi
+[ -n "$OUT" ] && printf '%s\n' "$OUT"
 
 # At the start of a chat, beside it and never waited for: once a day, Moxley's own old temporary
 # files go from the business folder (clear_leftovers.py says which, and when).
 if [ "$SCRIPT" = "home_context.py" ]; then
-  if [ -n "$PYARG" ]; then
-    "$PY" "$PYARG" -I -B "$HERE/clear_leftovers.py" </dev/null >/dev/null 2>&1 &
-  else
-    "$PY" -I -B "$HERE/clear_leftovers.py" </dev/null >/dev/null 2>&1 &
-  fi
+  "$PY" ${PYARG:+"$PYARG"} -I -B "$HERE/clear_leftovers.py" </dev/null >/dev/null 2>&1 &
 fi
 exit 0

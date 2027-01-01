@@ -776,9 +776,7 @@ def run(raw, budget):
     if src not in NEW_CHAT:
         TRACE["out"] = "not_new_chat"
         return None
-    cwd = event.get("cwd") if isinstance(event.get("cwd"), str) and event.get("cwd") else os.getcwd()
-    if not os.path.isdir(cwd):
-        cwd = os.getcwd()
+    cwd = opened_on(event)
     try:
         info, where, project, biz, fragment, tab = budget.call(look, cwd, configured_folder())
     except OutOfTime:
@@ -818,6 +816,19 @@ def run(raw, budget):
 
 
 DIR_MAX = 120  # characters of a skipped chat's folder kept in the log
+
+
+def opened_on(event):
+    """The folder this chat was opened on. The event's cwd moves with every `cd` Claude runs, so it is
+    right only in a brand new chat. In a chat that already ran (a compaction, a clear, a fork) the app's
+    CLAUDE_PROJECT_DIR, the folder the session started in, comes first."""
+    places = [event.get("cwd"), os.environ.get("CLAUDE_PROJECT_DIR")]
+    if event.get("source") != "startup":
+        places.reverse()
+    for place in places:
+        if isinstance(place, str) and place and os.path.isdir(place):
+            return place
+    return os.getcwd()
 
 
 def skipped_folder(cwd, business=None):

@@ -2,8 +2,8 @@
   "hooks": {
     "SessionStart": [
       {"hooks": [{"type": "command", "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/session-start.sh\""}]},
-      {"hooks": [{"type": "command", "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/home-start.sh\"", "timeout": 10}]},
-      {"hooks": [{"type": "command", "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/home-start.sh\" front_desk.py", "timeout": 10}]}
+      {"hooks": [{"type": "command", "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/home-start.sh\"", "timeout": 20}]},
+      {"hooks": [{"type": "command", "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/home-start.sh\" front_desk.py", "timeout": 20}]}
     ],
     "UserPromptSubmit": [
       {"hooks": [{"type": "command", "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/home-start.sh\" home_prompt.py", "timeout": 5}]},
@@ -12,6 +12,7 @@
     ],
     "PreToolUse": [
       {"matcher": "Edit|Write|NotebookEdit|Bash|PowerShell", "hooks": [{"type": "command", "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/guard-files.sh\"", "timeout": 5}]},
+      {"matcher": "^mcp__(?!ccd_|claude).+__(([Gg]mail|[Oo]utlook|[Ee]?[Mm]ail)[_-]?)*([Ss]end[_-]?([Mm]essage|[Ee]?[Mm]ail([_-]?[Mm]essage)?|[Dd]raft)|([Rr]eply|[Ff]orward)([_-]?([Aa]ll|[Mm]essage|[Ee]?[Mm]ail|[Dd]raft))?|[Ss]end)$", "hooks": [{"type": "command", "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/email-card.sh\"", "timeout": 5}]},
       {"matcher": "mcp__ccd_session__start_session", "hooks": [{"type": "command", "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/home-start.sh\" working.py start", "timeout": 8}]}
     ],
     "PostToolUse": [
