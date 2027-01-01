@@ -1,8 +1,15 @@
 {
-  "_doc": "Every hash the built-in layouts have shipped with, from the merlin release tags in the public praxis-plugins repository (forms.normal_text, then SHA-256). Versions with no tag are missing, so the list can be incomplete. Regenerate when a layout changes.",
+  "_doc": "layouts: every hash the built-in layouts have shipped with, from the release tags in the public plugin repositories (forms.normal_text, then SHA-256). Versions with no tag are missing, so the list can be incomplete. looks: each of those hashes with its forms.look_digest, which leaves hidden notes out; two hashes with one look are the same version to a user. Add both when a layout changes.",
   "layouts": {
     "email-template": [
-      "0a9e57496c9a88fa2166904cfa70b9384a639e3c1c57d0529176159a1d47ad8a"
+      "0a9e57496c9a88fa2166904cfa70b9384a639e3c1c57d0529176159a1d47ad8a",
+      "b9e9f511ad097f20c952d344a08177989ffa7470efe509b574eeedba8a16651b"
     ]
+  },
+  "looks": {
+    "email-template": {
+      "0a9e57496c9a88fa2166904cfa70b9384a639e3c1c57d0529176159a1d47ad8a": "52c45c82302176b90c613ac1fd526cf9fa2b0b7ee0fbc647126883d21ddb684c",
+      "b9e9f511ad097f20c952d344a08177989ffa7470efe509b574eeedba8a16651b": "52c45c82302176b90c613ac1fd526cf9fa2b0b7ee0fbc647126883d21ddb684c"
+    }
   }
 }

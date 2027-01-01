@@ -27,9 +27,11 @@ Run it in the Claude desktop app's Code tab, with the chat open on Chief of Staf
 (the `ChiefOfStaff` folder), because that is where projects are made, or on the
 business folder itself when there is no `ChiefOfStaff` folder. A chat already open on
 the business folder may run it too. From Chief of Staff, never send the user to the
-business folder. If the chat is open on any other project folder, ask the user to open
-Chief of Staff instead, or the business folder when there is no `ChiefOfStaff` folder
-in it, and stop. Look in the business folder before you say which.
+business folder. If the chat is open on any other project folder, start this request in
+a chat on Chief of Staff instead, or on the business folder when there is no
+`ChiefOfStaff` folder in it, by Moxley's front desk steps
+(`<plugin-root>/rules/front-desk.md`), and stop here. Give that chat the full path of the
+folder. Look in the business folder before you start it.
 
 ## The scripts
 
@@ -142,7 +144,10 @@ folder", with a path or a folder dragged into the chat.
 8. **Write.** On a yes, run `<writer>` without `--preview`. Report each file it
    wrote and each it kept.
 9. **Messages.** Go straight on to **Search messages** below.
-10. **Construction.** When the `moxley-for-construction` plugin is installed and
+10. **A first job.** When the user gave one for this project, start it in a chat on the
+    project's folder by the front desk steps, after everything above is done. Never do
+    it here. Give the steps' one line with the link.
+11. **Construction.** When the `moxley-for-construction` plugin is installed and
     the inventory found a plan set, offer once: "Want me to set this up as a job
     for takeoff too?" On a yes, run that plugin's `new-job` skill, path "from a
     folder", which records the plans where they sit.

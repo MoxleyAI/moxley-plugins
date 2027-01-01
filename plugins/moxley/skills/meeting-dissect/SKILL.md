@@ -36,6 +36,10 @@ transcript is the only source, and every item carries its quote and line number.
   `<merlin-data>/<Project>/`. If you cannot tell which project, list the project folders
   (Moxley's HQ folder is not one) and ask. If there is none, ask the user to set the project up first with Moxley's project
   setup skill.
+- When the meeting's project is not the one this chat is open on, write nothing here: start this
+  request in a chat on that project, by Moxley's front desk steps
+  (`<plugin-root>/rules/front-desk.md`), with the user's own words and the full path of any file
+  they gave, and stop.
 - Transcripts: `<merlin-data>/<Project>/knowledge/meetings/meeting_<YYYY-MM-DD>_<slug>.md`.
 - The list this skill writes:
   `<merlin-data>/<Project>/knowledge/meetings/dissect_<YYYY-MM-DD>_<slug>.md`.

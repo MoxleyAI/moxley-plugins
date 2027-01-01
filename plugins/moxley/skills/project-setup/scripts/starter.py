@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Make the three starter projects, ChiefOfStaff, Executive and Marketing, in a business folder.
 
-    python3 starter.py --where-json JSON_OR_PATH [--yes [--asked]]
+    python3 starter.py --where-json JSON_OR_PATH [--yes [--asked]] [--only NAME]
 
 --where-json takes the output of `setup.sh --where`, as adopt.py does. Without --yes it prints
 the plan and writes nothing. With --yes, for each name in starter_names.py, in that order:
@@ -21,6 +21,8 @@ a chat on one of them can reach the whole business folder. A JSON without that k
 
 Only an open first setup (`"first_setup": true` in that JSON) gets its folders unasked. For anyone
 else --yes makes nothing and prints `ask_first`, what to ask; --asked says the person said yes.
+--only names the one starter project to look at and make. A Chief of Staff folder the person said no to
+(hooks/front_desk.py wrote that down) is skipped as `declined`, but for a first setup or --only.
 
 Prints JSON: {"made": [...], "skipped": [{"name", "reason"}], "planned": [...]} and exits 0, or
 {"refused": "<reason>"} with exit 2, writing nothing. A folder that cannot be made, or cannot be added
@@ -51,7 +53,8 @@ def load_beside(filename, modname):
     return mod
 
 
-NAMES = load_beside('starter_names.py', 'merlin_starter_names').NAMES
+starters = load_beside('starter_names.py', 'merlin_starter_names')
+NAMES = starters.NAMES
 adopt = load_beside('adopt.py', 'merlin_adopt')
 
 
@@ -167,6 +170,7 @@ def main(argv):
     ap.add_argument('--where-json', required=True, metavar='JSON_OR_PATH')
     ap.add_argument('--yes', action='store_true')
     ap.add_argument('--asked', action='store_true', help='the person was asked about the missing folders and said yes')
+    ap.add_argument('--only', choices=NAMES, metavar='NAME', help='only this starter project')
     a = ap.parse_args(argv)
     w = read_where(a.where_json)
     business, manifest = w.get('business'), w.get('manifest')
@@ -183,13 +187,18 @@ def main(argv):
     regs = registered_names(manifest)
     today = datetime.date.today().isoformat()
     planned, skipped, made, failed = [], [], [], []
-    for name in NAMES:
+    declined = not a.only and w.get('first_setup') is not True and os.path.isfile(
+        os.path.join(w.get('run_state') or '', *starters.DECLINED))
+    for name in [a.only] if a.only else NAMES:
         folder = os.path.join(business, name)
         if os.path.lexists(folder):
             skipped.append({'name': name, 'reason': 'registered' if name in regs else 'exists'})
             continue
         if name in regs:
             skipped.append({'name': name, 'reason': 'registered'})
+            continue
+        if declined and name == starters.CHIEF:
+            skipped.append({'name': name, 'reason': 'declined'})
             continue
         planned.append({'name': name, 'folder': folder})
     if not a.yes:

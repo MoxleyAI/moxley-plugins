@@ -16,24 +16,24 @@ Create a new project inside the business folder. A short interview, then
 the standard folder skeleton, filled from the answers. Nothing is written
 until the user approves the plan.
 
-**Making a project is its own step.** It runs in a chat on Chief of Staff (the
-`ChiefOfStaff` folder in the business folder), or on the business folder itself
-when there is no `ChiefOfStaff` folder. Work on the project happens in a new
-chat on the project's own folder. Never offer project work in this chat: no
-takeoff, no bid, no draft, no first task.
+**Making a project comes first, its work after.** It runs in a chat on Chief of
+Staff (the `ChiefOfStaff` folder in the business folder), or on the business
+folder itself when there is no `ChiefOfStaff` folder. Work on the project runs in
+a chat on the project's own folder, and this chat starts that one once the
+project is made (Step 7). Never do project work in this chat: no takeoff, no bid,
+no draft.
 
 **Where this chat is open.** Check before the first question:
 
 - On `ChiefOfStaff`: go on. The new project goes beside that folder, in the
   business folder, never inside it. Never send the user to the business folder.
 - On the business folder: go on.
-- On any other project folder: stop, and write nothing. Tell the user that
-  projects are made from Chief of Staff, and end on the next line: close this
-  chat, open Chief of Staff from their Moxley home (Projects, Chief of Staff,
-  Open in Claude), and say the same words there. When there is no
-  `ChiefOfStaff` folder, send them to a chat on the business folder instead.
-  "Keep the image tools in my Marketing project" is not a new project and runs
-  in any of these chats.
+- On any other project folder: do not make it here, and write nothing. Projects
+  are made from Chief of Staff, so start this request in a chat on that folder,
+  or on the business folder when there is no `ChiefOfStaff` folder, by Moxley's
+  front desk steps (`<plugin-root>/rules/front-desk.md`). End on the one
+  line those steps ask for. "Keep the image tools in my Marketing project" is not
+  a new project and runs in any of these chats.
 
 If `--where` (see "The scripts") prints `"access": false` and this chat is not
 on the business folder, Moxley cannot write the new project's folder. Say so
@@ -262,7 +262,7 @@ business folder when there is no `ChiefOfStaff` folder.
    are already there. If the user gives a new client fact, offer to add it to
    that file, as its own question.
 4. Register with `--register <Client>/<Job>`, never by hand.
-5. End as Step 7 says, with the job folder in the next line.
+5. End as Step 7 says, for the job folder.
 
 ### Move flat projects into a client folder
 
@@ -459,28 +459,37 @@ Tell the user, in this order:
 
 1. "Your project <Project> is made, at `<merlin-data>/<Project>/`." For a
    job, name the job folder `<merlin-data>/<Client>/<Job>/`.
-2. "Work on it happens in a new chat on that folder, never this one. For a
-   job, open the job folder, never the client folder. If Moxley there says it
-   cannot reach your business folder, run `moxley:setup` once and accept the
-   folder access it offers."
-3. If material was mentioned: "In that new chat, drop the reference material
-   into `knowledge/`."
-4. End the reply with this line, on its own and last, with the real folder
-   name:
+2. **When the user gave a first job for it,** with their request or in the
+   interview, start that job now, in a chat on the project's folder, by Moxley's
+   front desk steps (`<plugin-root>/rules/front-desk.md`). For a job in a client
+   folder that is the job folder, never the client folder. Give the new chat the
+   full path of every file and folder the user gave as material, and ask it to
+   save them in the project's `knowledge/` first. End the reply on the steps'
+   one line: the project, the job, the link, and that it may be waiting for them
+   there.
+3. **When they gave none,** say in one line that they can ask for work on this
+   project right here, and it starts in the project's own folder. When material
+   was mentioned, ask for it with the first job. End the reply with this line, on
+   its own and last, with the real project name:
 
-   > **➡️ Next: close this chat. In your Moxley home, open Projects, find <Project> and click Open in Claude. Work on this project in that new chat.**
+   > **➡️ Next: tell me the first thing you want done for <Project>.**
+
+4. **When a start is refused, or the user wants to open the project themselves,**
+   the way is: in their Moxley home, open Projects, find <Project> and click Open
+   in Claude. When the home is off or cannot open: in Claude's Code tab, click
+   New, then the folder button under the message box, then Open folder..., and
+   pick the <Project> folder.
+
+   If Moxley in the project's chat says it cannot reach the business folder, the
+   user runs `moxley:setup` once and accepts the folder access it offers.
 
    A saved Claude environment is optional. Never tell the user a project
    needs one. When they ask for one, give these steps: in Claude, click
    Create Environment, then New environment, next to Folders click + Add,
    then Choose…, pick the <Project> folder and click Open.
 
-   When their Moxley home is off or cannot open, end with this instead: in
-   Claude's Code tab, click New, then the folder button under the message
-   box, then Open folder..., and pick the <Project> folder.
-
-   When this chat is already open on that folder, leave that line out and
-   say the project is ready to work on here.
+   When this chat is already open on that folder, start no other chat and say
+   the project is ready to work on here.
 
 ## Starter layout
 
@@ -594,9 +603,9 @@ when a name in it starts with `moxley-marketing@`.
    `Marketing` (or the one the user names), and makes no project.
 7. **End.** Name each project made, then end as Step 7 says, with Chief of Staff
    (or the first project made) in the next line. One next line only. For Chief of
-   Staff that line reads, word for word: "Next: close this chat. In your Moxley
-   home, open Projects, find Chief of Staff and click Open in Claude. Then say: set
-   up a project."
+   Staff that line reads, word for word: "Start in Chief of Staff. In your Moxley
+   home, open Projects, find Chief of Staff and click Open in Claude. Ask there for
+   anything you need."
 
 ## Adopt existing projects
 
@@ -607,9 +616,10 @@ instead. Run it in the Claude desktop app's
 Code tab, with the chat open on Chief of Staff (the `ChiefOfStaff` folder), or
 on the business folder itself when there is no `ChiefOfStaff` folder. A chat
 already open on the business folder may run it too. If the chat is open on any
-other project folder, ask the user to open Chief of Staff instead, or the business
-folder when there is no `ChiefOfStaff` folder in it, and stop. Look in the business
-folder before you say which.
+other project folder, start this request in a chat on Chief of Staff instead, or on
+the business folder when there is no `ChiefOfStaff` folder in it, by Moxley's front
+desk steps (`<plugin-root>/rules/front-desk.md`), and stop here. Look in the business
+folder before you start it.
 
 If the user names a folder outside the business folder, or drags one into the
 chat, go to **A folder from elsewhere** below first. Otherwise:
@@ -655,7 +665,7 @@ chat, go to **A folder from elsewhere** below first. Otherwise:
    own question and its own yes. The original is never edited.
 8. **End.** When the last chosen folder is done, name each project adopted,
    then end as Step 7 says, with the first adopted project in the next line.
-   Offer no project work in this chat.
+   Do no project work in this chat: a first job starts as Step 7 says.
 
 ### A folder from elsewhere
 
@@ -690,9 +700,9 @@ manifest, each on its own yes. It does not create `knowledge/`, `outputs/` or
 ## Rules
 
 - A chat writes only to the project it was opened on. Work for another
-  project becomes a task tagged with that project, through
-  `moxley:task-management`. A chat opened on the business folder itself asks
-  which project before writing. Setting up a new project and adopting an
+  project runs in a chat on that project's folder, and this chat starts it by
+  Moxley's front desk steps (`<plugin-root>/rules/front-desk.md`). Never do it
+  here, and never only save it as a task. Setting up a new project and adopting an
   existing one are the two steps that write into another project's folder: from a
   chat open on `ChiefOfStaff`, or on the business folder when there is no
   `ChiefOfStaff` folder, and only the files named above, plus the copy

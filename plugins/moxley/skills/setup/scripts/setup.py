@@ -3212,9 +3212,11 @@ def report(root, data, source, created=None, kept=None):
     nxt = next((m for s, m in checks if s in ('missing', 'problem')), None)
     if not nxt and names:
         nxt = adopt_words(names, chief)
+    start = ('Start in Chief of Staff: open a chat on the %s folder inside your business folder and ask there for anything '
+             'you need.' % chief if chief else 'Next: open a chat on your business folder and ask there for anything you need.')
     say('Next action: %s' % (nxt if nxt else (
-        'nothing is missing. Next: open a chat on %s and say: set up a project. A project is a folder for one job, '
-        'client or area of work.' % ('the %s folder inside your business folder' % chief if chief else 'your business folder'))))
+        'nothing is missing. %s For a new project, say: set up a project. A project is a folder for one job, client or '
+        'area of work.' % start)))
     return 0
 
 

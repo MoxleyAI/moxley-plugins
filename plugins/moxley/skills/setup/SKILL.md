@@ -374,11 +374,15 @@ are three separate one-time steps, each in its own chat. This setup never offers
       business folder has no Chief of Staff folder yet. It is the place to start, and
       where you make new projects. Okay to add it?" Stop there for the answer. Only on a
       yes to that question, run the same command with ` --asked` added at the end, and
-      then go on to the branch below in the same reply. On a no, go on to it without them. With none missing, say nothing about them.
+      then go on to the branch below in the same reply. On a no, go on to it without them. When
+      Chief of Staff was among the ones they said no to, first run
+      `python3 -I -B "<plugin-root>/hooks/front_desk.py" no` (`py -I -B` on Windows): it writes
+      the no down, so nobody asks about that folder again. With none missing, say nothing about them.
 
     It never touches a folder of that name that is already there. Read its JSON: name each
     folder in `made`, and say in plain words why any in `skipped` was left as it was, but
-    say nothing of one skipped as `registered`, which is already a project. One skipped as
+    say nothing of one skipped as `registered`, which is already a project, or as `declined`,
+    which the person said no to before. One skipped as
     `exists` is there but not on the project list: say that "adopt my existing projects"
     adds it. On `refused` or `problem`, say its reason in one line and stop, as step 6's
     "The stop" says: run no `--first-setup-done` and go to no branch below. Setup picks up
@@ -424,11 +428,12 @@ are three separate one-time steps, each in its own chat. This setup never offers
       the original as it is." Do not start either one in this chat. End the reply with this
       line, on its own and last, with the real business folder name:
 
-      > **➡️ Next: close this chat. In Claude's Code tab, click New, then the folder button under the message box, then Open folder..., and pick the ChiefOfStaff folder inside <business folder>. Then say: set up a project.**
+      > **➡️ Start in Chief of Staff. In Claude's Code tab, click New, then the folder button under the message box, then Open folder..., and pick the ChiefOfStaff folder inside <business folder>. Ask there for anything you need. For your first project, say: set up a project.**
 
       When there is no `ChiefOfStaff` folder, because the user said no to it on a health
-      check, leave the Chief of Staff out and end instead with: `**➡️ Next: close this chat.
-      Start a new chat in your business folder and say: set up a project.**`
+      check, leave the Chief of Staff out and end instead with: `**➡️ Next: start a new chat in
+      your business folder and ask there for anything you need. For a new project, say: set up a
+      project.**`
 
 ## Task numbers
 
@@ -547,8 +552,8 @@ built-in version, or the user says "show me what changed in my layouts":
    words what is different. Never paste the raw diff. A name that starts with `dashboard:` is a
    project's dashboard: `moxley:dashboard` handles it, under "A newer version".
 3. Ask, one layout at a time: keep your copy, or take the new one? Your old copy is saved beside it.
-4. On their answer, run `forms.py keep <name>` or `forms.py take-new <name>`. Each one ends the notice
-   for that layout. Change nothing without their answer.
+4. On their answer, run `forms.py keep <name>` or `forms.py take-new <name>`. The start-up
+   note speaks of each change in one chat only, so nothing is lost when they do not answer. Change nothing without their answer.
 
 To start their own copy of a built-in layout, run `forms.py copy <name>` (`forms.py list` names
 them). It refuses to overwrite a copy that is already there.

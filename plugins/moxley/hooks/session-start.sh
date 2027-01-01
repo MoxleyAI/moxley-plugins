@@ -476,12 +476,13 @@ if [ "$STATE" = "ready" ]; then
         OPEN_ON="Open on: Moxley's own files."
       elif [ -f "$HQ_BIZ/$SEG/CLAUDE.md" ] && head -c 8192 "$HQ_BIZ/$SEG/CLAUDE.md" 2>/dev/null | grep -q 'merlin:client-folder'; then
         # A client folder holds the client's facts and one folder per job. A chat belongs to
-        # one job (project <Client>-<Job>), never to the client folder itself.
+        # one job (project <Client>-<Job>), never to the client folder itself: that one starts the
+        # work on the job.
         REST=${CWD_CANON#"$HQ_BIZ/$SEG"}
         REST=${REST#/}
         JOB=${REST%%/*}
         if [ -z "$JOB" ]; then
-          OPEN_ON="Open on: the client folder ${SEG}, not a project. Ask the user to close this chat and open a new one on one job folder inside ${SEG}. Write nothing here except the client facts in ${SEG}/CLAUDE.md, and only when the user asks."
+          OPEN_ON="Open on: the client folder ${SEG}, not a project. Start the work in a chat on the right job folder inside ${SEG}, by the front desk steps. Write nothing here except the client facts in ${SEG}/CLAUDE.md, and only when the user asks."
         else
           OPEN_ON="Open on: project ${SEG}-${JOB}, the job folder ${SEG}/${JOB} inside the client folder ${SEG}."
           PROJ_DIR="$HQ_BIZ/$SEG/$JOB"
@@ -515,9 +516,7 @@ case "$STATE" in
     esac
     STATUS="Status: ready. Business folder: ${HQ_BIZ}. ${WHERE} ${FILES} Setup has run. ${POINTER_NOTE}"
     [ -n "$OPEN_ON" ] && STATUS="${STATUS}
-${OPEN_ON}"
-    [ -n "$CHECK_LINE" ] && STATUS="${STATUS}
-${CHECK_LINE}" ;;
+${OPEN_ON}" ;;
   notsetup)
     STATUS="Status: setup has not run. Business folder: ${DATA}. The folder exists but Moxley's settings file (manifest.yaml) is not in it yet. Before other Moxley work, tell the user once, in plain words, to run moxley:setup. ${POINTER_NOTE}" ;;
   readonly)
@@ -630,9 +629,10 @@ fi
 # The layouts line: the user's own copies of built-in layouts (the email look) and the project
 # dashboards that began as Moxley's own page. This hook never
 # hashes a file. After an update it only leaves a flag in the run-state folder, and while the flag
-# is there it asks the model to run forms.py status, which compares the copies, writes
-# forms-pending.txt (one layout name per line) and removes the flag. While that file has lines,
-# every start says how many, so an unattended session cannot use the notice up. Only a ready
+# is there it asks the model to run forms.py status, which compares the copies, removes the flag, and
+# puts each newer version in forms-to-say.txt once, one line each: its name, a tab, plain words. The next
+# start says those lines and empties the file, so one change is said in one chat. When the file cannot be
+# emptied it says nothing, so a locked file never brings the line back in every chat. Only a ready
 # business folder with an HQ (or the older flat layout) is read or written; a failed write never
 # stops the start-up.
 FORMS_LINE=""
@@ -645,16 +645,20 @@ if [ "$SPEAKS" = "yes" ] && [ "$STATE" = "ready" ] && [ -n "$HQ_DIR" ]; then
     : > "$FSTATE/forms-check-pending" 2>/dev/null || true
   fi
   if [ -f "$FSTATE/forms-check-pending" ]; then
-    FORMS_LINE="Layouts: Moxley was updated, so check the user's own layout and dashboard copies once. Run python3 -I \"${ROOT}/skills/setup/scripts/forms.py\" status (py -I on Windows) before other work, and if it says one has a newer built-in version, tell the user in one plain line that they can say \"show me what changed\". Change nothing without their yes."
-  elif [ -f "$FSTATE/forms-pending.txt" ]; then
+    FORMS_LINE="Layouts: Moxley was updated, so check the user's own layout and dashboard copies once. Run python3 -I \"${ROOT}/skills/setup/scripts/forms.py\" status (py -I on Windows) before other work. Do not mention it to the user: when something changed, the start-up text of their next chat says so. Change nothing without their yes."
+  # With the settings line to say, the layouts line waits, so its file is not emptied yet.
+  elif [ -z "$COPIES_LINE" ] && [ -s "$FSTATE/forms-to-say.txt" ]; then
     FCOUNT=0
-    FWORD="layouts"
+    FWORDS=""
     while IFS= read -r fline || [ -n "$fline" ]; do
-      [ -n "$fline" ] && FCOUNT=$((FCOUNT + 1))
-      case "$fline" in dashboard:*) FWORD="layouts and dashboards" ;; esac
-    done < "$FSTATE/forms-pending.txt"
-    if [ "$FCOUNT" -gt 0 ]; then
-      FORMS_LINE="Layouts: ${FCOUNT} of the user's own ${FWORD} have a newer built-in version. In your first reply, tell the user once, in one plain line, that they can say \"show me what changed\" to compare them. Change nothing without their yes."
+      fline=${fline%$'\r'}
+      [ -n "$fline" ] || continue
+      FCOUNT=$((FCOUNT + 1))
+      [ "$FCOUNT" -le 3 ] && FWORDS="${FWORDS:+${FWORDS}, }${fline#*$'\t'}"
+    done < "$FSTATE/forms-to-say.txt"
+    [ "$FCOUNT" -gt 3 ] && FWORDS="${FWORDS}, and $((FCOUNT - 3)) more"
+    if [ "$FCOUNT" -gt 0 ] && { : > "$FSTATE/forms-to-say.txt"; } 2>/dev/null; then
+      FORMS_LINE="Layouts: Moxley's built-in version changed for something the user keeps their own copy of: ${FWORDS}. In your first reply, tell the user in one plain line what it is, that theirs still works and was not changed, and that they can say \"show me what changed\" to compare. Change nothing without their yes."
     fi
   fi
 fi
@@ -666,6 +670,11 @@ ${UPDATE_LINE}"
 ${COPIES_LINE}"
 [ -n "$FORMS_LINE" ] && STATUS="${STATUS}
 ${FORMS_LINE}"
+# These two come back at every start until the user acts on them, so they wait for one with none of the
+# lines above, which are said once.
+if [ -n "${UPDATE_LINE}${COPIES_LINE}${FORMS_LINE}" ]; then CHECK_LINE=""; OPTION_NOTE=""; fi
+[ -n "$CHECK_LINE" ] && STATUS="${STATUS}
+${CHECK_LINE}"
 # The connect line: Moxley connect answers "install my Moxley tools" and "update Moxley". On a computer
 # without it nothing would, so this names the steps that do. The record is Claude Code's own list
 # of installed plugins, read as setup.py connect_present() reads it. Not on a read-only start.
@@ -682,6 +691,12 @@ If a ${OLD_WORD} note is also in this chat, follow that one, and tell us."; fi
 DIGEST=""
 if [ -f "$ROOT/rules/digest.md" ]; then
   DIGEST=$(grep -v -F "$BUILD_MARKER" "$ROOT/rules/digest.md")
+  # The digest names the front desk steps by a placeholder, and a chat needs a path it can open: this
+  # plugin folder, the way the computer writes it (on Windows with its drive letter, never /c/...).
+  DESK='<front-desk-file>'
+  case "$DIGEST" in
+    *"$DESK"*) DIGEST="${DIGEST%%"$DESK"*}$(to_native "$ROOT/rules/front-desk.md")${DIGEST#*"$DESK"}" ;;
+  esac
 else
   DIGEST="The Moxley rules digest is missing from the plugin folder (${ROOT}/rules/digest.md). Your business folder wins over any Claude memory. Run moxley:rules for the full rules."
 fi

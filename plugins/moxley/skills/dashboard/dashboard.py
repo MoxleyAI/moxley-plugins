@@ -490,7 +490,7 @@ def notices(business):
     for p in rows:
         state = newer_for(p)
         if state:
-            out.append({'name': PENDING + p.name, 'state': state, 'copy': p.at(p.script),
+            out.append({'name': PENDING + p.name, 'state': state, 'copy': p.at(p.script), 'built_in': starter_hash(),
                         'words': 'the dashboard of %s' % hd.shown_name(p.name)})
     return out
 

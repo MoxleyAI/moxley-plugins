@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Moxley home hooks (Claude Code): SessionStart, UserPromptSubmit with "home_prompt.py", and
 # UserPromptSubmit and Stop with "child_preview.py prompt|stop" (a sub-session's dropped page).
+# SessionStart with "front_desk.py" (how a chat starts work in the right project), and "working.py
+# start|started|prompt|stop|halt|end" around the app's start-session tool and in the chats it starts.
 # guard-files.sh runs it with "guard_files.py" before an edit or a command that names a plugins folder.
 #
 # Finds a Python 3.8 or later and runs the script named in $1 (default home_context.py) beside
@@ -26,12 +28,39 @@ case "${1:-}" in
     SCRIPT="child_preview.py"
     case "${2:-}" in stop) MODE="stop" ;; *) MODE="prompt" ;; esac
     ;;
+  front_desk.py) SCRIPT="front_desk.py" ;;
+  working.py)
+    SCRIPT="working.py"
+    case "${2:-}" in start|started|prompt|stop|halt|end) MODE="$2" ;; *) exit 0 ;; esac
+    ;;
 esac
 
 # Read the event JSON up to its end, so the caller never blocks on a full pipe, but for two
 # seconds at most, so a caller that never closes the pipe never holds the hook up.
 INPUT=""
 if [ ! -t 0 ]; then IFS= read -r -d '' -t 2 INPUT 2>/dev/null || true; fi
+
+# working.py runs on every message and at the end of every turn, and almost no chat is a started job.
+# So the marks are looked at here first, and with none about this chat nothing else is started. A mark
+# is about this chat when it names it, or when a job was started that no chat has taken up yet.
+mark_here() {
+  local f mark me="" id_re='"session_id"[[:space:]]*:[[:space:]]*"([^"]*)"'
+  for f in "${HOME:-}/.merlin/working/"*.json; do
+    [ -f "$f" ] || continue
+    [ -n "$me" ] || { [[ $INPUT =~ $id_re ]] && me=${BASH_REMATCH[1]}; }
+    mark=""
+    IFS= read -r -d '' mark 2>/dev/null < "$f" || true
+    case "$mark" in
+      *"\"job\": \"$me\""*) return 0 ;;
+      *'"job": "'*|*'"state": "done"'*) ;;
+      *'"state": "'*) return 0 ;;
+    esac
+  done
+  return 1
+}
+case "$SCRIPT $MODE" in
+  "working.py prompt"|"working.py stop"|"working.py halt"|"working.py end") mark_here || exit 0 ;;
+esac
 
 # Which core speaks, before anything is started: session-start.sh holds the rule. Only the core that
 # speaks runs these hooks. A core that cannot tell runs none of them either: they start the home and write.

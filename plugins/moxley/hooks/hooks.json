@@ -2,17 +2,33 @@
   "hooks": {
     "SessionStart": [
       {"hooks": [{"type": "command", "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/session-start.sh\""}]},
-      {"hooks": [{"type": "command", "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/home-start.sh\"", "timeout": 10}]}
+      {"hooks": [{"type": "command", "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/home-start.sh\"", "timeout": 10}]},
+      {"hooks": [{"type": "command", "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/home-start.sh\" front_desk.py", "timeout": 10}]}
     ],
     "UserPromptSubmit": [
       {"hooks": [{"type": "command", "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/home-start.sh\" home_prompt.py", "timeout": 5}]},
-      {"hooks": [{"type": "command", "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/home-start.sh\" child_preview.py prompt", "timeout": 5}]}
+      {"hooks": [{"type": "command", "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/home-start.sh\" child_preview.py prompt", "timeout": 5}]},
+      {"hooks": [{"type": "command", "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/home-start.sh\" working.py prompt", "timeout": 5}]}
     ],
     "PreToolUse": [
-      {"matcher": "Edit|Write|NotebookEdit|Bash|PowerShell", "hooks": [{"type": "command", "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/guard-files.sh\"", "timeout": 5}]}
+      {"matcher": "Edit|Write|NotebookEdit|Bash|PowerShell", "hooks": [{"type": "command", "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/guard-files.sh\"", "timeout": 5}]},
+      {"matcher": "mcp__ccd_session__start_session", "hooks": [{"type": "command", "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/home-start.sh\" working.py start", "timeout": 8}]}
+    ],
+    "PostToolUse": [
+      {"matcher": "mcp__ccd_session__start_session", "hooks": [{"type": "command", "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/home-start.sh\" working.py started", "timeout": 8}]}
+    ],
+    "PostToolUseFailure": [
+      {"matcher": "mcp__ccd_session__start_session", "hooks": [{"type": "command", "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/home-start.sh\" working.py started", "timeout": 8}]}
     ],
     "Stop": [
-      {"hooks": [{"type": "command", "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/home-start.sh\" child_preview.py stop", "timeout": 5}]}
+      {"hooks": [{"type": "command", "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/home-start.sh\" child_preview.py stop", "timeout": 5}]},
+      {"hooks": [{"type": "command", "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/home-start.sh\" working.py stop", "timeout": 5}]}
+    ],
+    "StopFailure": [
+      {"hooks": [{"type": "command", "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/home-start.sh\" working.py halt", "timeout": 5}]}
+    ],
+    "SessionEnd": [
+      {"hooks": [{"type": "command", "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/home-start.sh\" working.py end"}]}
     ]
   }
 }

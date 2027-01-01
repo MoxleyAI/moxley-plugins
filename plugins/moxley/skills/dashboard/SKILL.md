@@ -26,7 +26,8 @@ the user says yes: the next update erases it.**
 
 The script is `<plugin-root>/skills/dashboard/dashboard.py`, written `<dash>` below. Run it with
 `python3 -I -B` (`py -3 -I -B` on Windows) and `--project "<name>"`. With no project named, use the one this
-chat is open on. When the chat is open on none, ask which one.
+chat is open on. For another project's dashboard, or when the chat is open on none, start this request in a chat
+on the right project, by Moxley's front desk steps (`<plugin-root>/rules/front-desk.md`), and stop.
 
 **Follow what `<dash>` prints.** When it prints ASK FIRST, it has written nothing there yet: show the user
 the lines it names, word for word, ask its question, and end your reply. Run the command it gives only

@@ -47,6 +47,14 @@ and is not brand new, or the project is unclear, stop and ask. For a brand
 new project, create `CONTINUITY.md` with the five sections in § The
 CONTINUITY file below.
 
+**On `ChiefOfStaff`, save only what belongs there.** A project's decisions, state and
+session log are written by a chat on that project, never from here. A chat this session
+started there saves its own. When this session holds a decision or a fact for a project
+that its chat does not have, send it to that chat, or start one on that project by
+Moxley's front desk steps (`<plugin-root>/rules/front-desk.md`). In the closing report,
+name each job this session started that still works or waits for an answer, with its link.
+The same holds in a chat on any other project for work that belongs elsewhere.
+
 From this session, collect: decisions and why, verified results, current
 state, unfinished work, blockers, approvals already given, and where the
 evidence is. Keep built, tested, staged and live apart. A step only a person
