@@ -13,8 +13,8 @@
   ],
   "plugins": {
     "moxley": {
-      "version": "1.8.16",
-      "hash": "c1619385d008efa1e59da6494b12f913997e231763041405b127e5e36a30b453",
+      "version": "1.8.17",
+      "hash": "19701b38898601e1f7bf45253dce19ca0cd8b1fec5e10759529279e91cd29050",
       "skills": [
         "about-me-setup",
         "anti-slop",
@@ -32,8 +32,8 @@
       ],
       "files": {
         ".claude-plugin/icon.png": "f6d585f549f2328baa00033d09c6a495c65cde501db3304459e93a4812345fae",
-        ".claude-plugin/plugin.json": "7561177e22a984ded0662e757760af3e8b25ba364af778b1c4335c42d12270f2",
-        ".codex-plugin/plugin.json": "b909deebdac479cbd3574a2a5d38ed1ba6588e0963ee9817341c6f17017b0797",
+        ".claude-plugin/plugin.json": "a56da618c6d4620b02caea7629e02c00dd784074377c655581dafc875b3fd47d",
+        ".codex-plugin/plugin.json": "f3ead832aa9c6fb81011af1e02e542989c512f023fefdc6546eb70d1f584faa0",
         "LICENSE": "3a4a1539d3e265d98a43af998a13e28d4f04fcc35c283bec1e9bf7a86b266ef7",
         "NOTICE": "07dcdd74c2aa76a271725c555e357eb90cf592c9ccda604f2a0fa7cd45826730",
         "hooks/child_preview.py": "68fcec66c5fc3b70655f21edb3ea303d11d0c44e9eaaf7e80c7ca12220774395",
@@ -46,7 +46,7 @@
         "hooks/home-start.sh": "9781a3c89edd500f820b2e654995be222826d62448226c1b37291ce8ba8e64cb",
         "hooks/home_context.py": "c295cbb1fd245117454b9da05a2707c37c370b21a20ca3824dbec0b8680f29a0",
         "hooks/home_prompt.py": "8c2972884f508969173d9255ede3cdc4bbda32d78bc80711fc4de18170f78040",
-        "hooks/hooks.json": "419a650f24e6b118074a69cb739284496143035b6ec7c3f21026f27abf06ef3b",
+        "hooks/hooks.json": "5515aeb5ab95a2e6506508ded34e7f18aef04a27d2d77786a5b54fdb2d171b9d",
         "hooks/run.py": "1b052d730c988471a76a9d4146e7be5aac75973d1d27ec3dd493b384aac048b2",
         "hooks/session-start.sh": "cb0be8cb53efffed10596735c59e6c4f7b5df36d823f9d6261a3c75f13235da4",
         "hooks/working.py": "53598dd8a5fafb22424dd10947f6b616bb20771c8f2fa715a0abf98ca9381fb4",
